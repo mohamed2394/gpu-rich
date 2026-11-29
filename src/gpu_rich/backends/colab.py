@@ -198,23 +198,27 @@ def _gpr_snippet(P):
         except OSError:
             return None
 
+    def live(pid):
+        if not (pid and pid.isdigit()):
+            return False
+        try:
+            os.kill(int(pid), 0)
+        except OSError:
+            return False
+        stat = read("/proc/%s/stat" % pid)
+        return not (stat and stat.rsplit(")", 1)[-1].split()[0] == "Z")
+
     def facts():
-        pid = read(os.path.join(d, "runner.pid"))
-        alive = False
-        if pid and pid.isdigit():
-            try:
-                os.kill(int(pid), 0)
-                alive = True
-                stat = read("/proc/%s/stat" % pid)
-                if stat and stat.rsplit(")", 1)[-1].split()[0] == "Z":
-                    alive = False
-            except OSError:
-                alive = False
+        alive = live(read(os.path.join(d, "runner.pid")))
         code = read(os.path.join(out, "_gpr", "exit_code"))
         try:
             code = int(code) if code is not None else None
         except ValueError:
             code = None
+        # A dead runner without an exit code is not final while the launcher still runs:
+        # the launcher writes the exit code within about a second.
+        if not alive and code is None and not os.path.exists(os.path.join(d, "ended")):
+            alive = live(read(os.path.join(d, "launcher.pid")))
         try:
             size = os.path.getsize(log)
         except OSError:

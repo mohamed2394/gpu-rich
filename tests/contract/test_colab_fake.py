@@ -166,7 +166,9 @@ def fake(tmp_path):
 
 
 @pytest.fixture
-def backend(fake):
+def backend(fake, monkeypatch):
+    # The tests must pass on a machine that does not have the real `colab` CLI.
+    monkeypatch.setattr(cb.shutil, "which", lambda name: "/usr/bin/colab" if name == "colab" else None)
     b = ColabBackend()
     b._colab = fake
     b.release_after_s = 0  # no watchdog wait: the launcher exits with the runner
