@@ -1,0 +1,240 @@
+# Catalog sources. One table per source; the table name is the clone folder name.
+#
+# The catalog is INDEX ONLY: it stores links and metadata, never a copy of a file.
+# A file is downloaded from its upstream URL only when a user runs `gpu-rich fetch` or `gpu-rich run`.
+#
+# Keys
+#   repo         GitHub "owner/name"
+#   id_prefix    first segment of every entry id from this source
+#   licence      SPDX id read from the repo's LICENSE file by a person; "none" when the repo has no licence file.
+#                crawl.py compares it with its own keyword detection and prints a warning when they differ.
+#   link_only    true when the licence does not allow redistribution. Shown to users. We never copy either way.
+#   include      globs (`**/` = any depth, `*` = inside one path segment) of files that can become entries
+#   exclude      globs removed from `include`
+#   sparse       non-cone sparse-checkout patterns, so a clone holds only the files we read. [] = full checkout.
+#   depth1       true = shallow clone (no history, so `last_commit` is the repo head date)
+#   api_only     "keep" (default): an entry that only calls a hosted API stays, with needs_gpu = false
+#                "drop": such entries are removed (cookbooks of API vendors)
+#   tasks, frameworks   default tags for every entry of the source
+#   note         shown by `gpu-rich catalog info --json`
+# [<source>.copies]  the copy rule of the repo. Every repo needs its own.
+#   translations        language folder (xx or xx-YY) that has a sibling folder `en` -> variant "language"
+#   vendor_prefixes     `<Prefix>-<Name>.ipynb` next to `<Name>.ipynb` -> variant "kaggle" or "vendor"
+#   framework_dirs      `tensorflow/X` or `X` next to `pytorch/X` -> variant "framework"
+#   framework_suffixes  `X_<suffix>` next to `X` -> variant "framework"
+#   variant_dirs        { "<folder>" = "<label>" }: `<folder>/X` is a copy of `<parent of folder>/X`
+#   script_notebook     "script" keeps X.py and lists X.ipynb as variant "colab"; "notebook" does the reverse
+#   Exact duplicates (same code hash) always collapse; the copy is listed as variant "duplicate".
+
+[hf-notebooks]
+repo = "huggingface/notebooks"
+id_prefix = "hf"
+licence = "Apache-2.0"
+link_only = false
+include = ["**/*.ipynb"]
+exclude = []
+sparse = []
+[hf-notebooks.copies]
+translations = true
+framework_dirs = true
+framework_suffixes = ["tf", "flax", "jax", "tensorflow"]
+
+[unsloth-notebooks]
+repo = "unslothai/notebooks"
+id_prefix = "unsloth"
+licence = "LGPL-3.0"
+link_only = false
+include = ["**/*.ipynb"]
+# original_template/ = hand-written templates expanded into nb/; python_scripts/ and fsdp2_scripts/ = .py exports
+# of the same notebooks; kaggle/ = 2 Kaggle copies of nb/ files.
+exclude = ["original_template/**", "python_scripts/**", "fsdp2_scripts/**", "kaggle/**", "tests/**", "scripts/**",
+           "Template_Notebook.ipynb"]
+sparse = []
+[unsloth-notebooks.copies]
+vendor_prefixes = true
+
+[nielsrogge-tutorials]
+repo = "NielsRogge/Transformers-Tutorials"
+id_prefix = "niels"
+licence = "MIT"
+link_only = false
+include = ["**/*.ipynb"]
+exclude = []
+sparse = []
+
+[hf-cookbook]
+repo = "huggingface/cookbook"
+id_prefix = "hf-cookbook"
+licence = "Apache-2.0"
+link_only = false
+include = ["notebooks/**/*.ipynb"]
+exclude = []
+sparse = ["/notebooks/**/*.ipynb"]
+[hf-cookbook.copies]
+translations = true
+
+[keras-io]
+repo = "keras-team/keras-io"
+id_prefix = "keras"
+licence = "Apache-2.0"
+link_only = false
+# The .ipynb files are generated from examples/<area>/<name>.py; only the notebooks are indexed.
+include = ["examples/*/ipynb/**/*.ipynb", "guides/ipynb/**/*.ipynb"]
+exclude = []
+sparse = ["/examples/*/ipynb/", "/guides/ipynb/"]
+frameworks = ["keras"]
+
+[llama-cookbook]
+repo = "meta-llama/llama-cookbook"
+id_prefix = "llama-cookbook"
+licence = "MIT"
+link_only = false
+include = ["**/*.ipynb"]
+exclude = []
+sparse = ["*.ipynb"]
+api_only = "drop"
+
+[llms-from-scratch]
+repo = "rasbt/LLMs-from-scratch"
+id_prefix = "llms-from-scratch"
+licence = "Apache-2.0"
+link_only = false
+include = ["**/*.ipynb"]
+exclude = ["**/exercise-solutions.ipynb"]
+sparse = ["*.ipynb"]
+note = "LICENSE.txt is Apache-2.0 for the code. The book text and figures belong to the book; we index links only."
+
+[roboflow-notebooks]
+repo = "roboflow/notebooks"
+id_prefix = "roboflow"
+licence = "none"
+link_only = true
+include = ["notebooks/**/*.ipynb"]
+exclude = []
+sparse = ["/notebooks/**/*.ipynb"]
+note = "No licence file: all rights reserved by default. Link only."
+[roboflow-notebooks.copies]
+variant_dirs = { "notebooks/sagemaker-studiolab" = "vendor" }
+
+[ultralytics-notebooks]
+repo = "ultralytics/notebooks"
+id_prefix = "ultralytics"
+licence = "AGPL-3.0"
+link_only = false
+include = ["notebooks/**/*.ipynb"]
+exclude = []
+sparse = ["/notebooks/**/*.ipynb"]
+frameworks = ["ultralytics"]
+
+[mistral-cookbook]
+repo = "mistralai/cookbook"
+id_prefix = "mistral"
+licence = "MIT"
+link_only = false
+include = ["**/*.ipynb"]
+exclude = ["mistral/deprecated_cookbooks/**"]
+sparse = ["*.ipynb"]
+api_only = "drop"
+
+[gemma-cookbook]
+repo = "google-gemini/gemma-cookbook"
+id_prefix = "gemma-cookbook"
+licence = "Apache-2.0"
+link_only = false
+include = ["**/*.ipynb"]
+exclude = []
+sparse = ["*.ipynb"]
+note = "The repository is archived upstream."
+
+[diffusers]
+repo = "huggingface/diffusers"
+id_prefix = "diffusers"
+licence = "Apache-2.0"
+link_only = false
+kind = "script"
+include = ["examples/**/train*.py"]
+exclude = ["examples/**/test_*.py"]
+sparse = ["/examples/**/*.py", "/examples/**/requirements*.txt"]
+frameworks = ["diffusers"]
+[diffusers.copies]
+framework_suffixes = ["flax", "jax", "tf"]
+
+[pytorch-tutorials]
+repo = "pytorch/tutorials"
+id_prefix = "pytorch-tutorials"
+licence = "BSD-3-Clause"
+link_only = false
+kind = "script"
+include = ["beginner_source/**/*.py", "intermediate_source/**/*.py", "advanced_source/**/*.py", "recipes_source/**/*.py"]
+exclude = ["**/*_solution.py", "**/yaml/**", "**/data/**"]
+sparse = ["/*_source/**/*.py"]
+frameworks = ["pytorch"]
+
+[cleanrl]
+repo = "vwxyzjn/cleanrl"
+id_prefix = "cleanrl"
+licence = "MIT"
+link_only = false
+kind = "script"
+include = ["cleanrl/*.py"]
+exclude = []
+sparse = ["/cleanrl/*.py"]
+tasks = ["reinforcement-learning"]
+[cleanrl.copies]
+framework_suffixes = ["jax"]
+
+[peft]
+repo = "huggingface/peft"
+id_prefix = "peft"
+licence = "Apache-2.0"
+link_only = false
+include = ["examples/**/*.ipynb", "examples/**/*.py"]
+exclude = ["examples/**/utils/**", "examples/**/test_*.py"]
+sparse = ["/examples/**/*.py", "/examples/**/*.ipynb"]
+frameworks = ["peft"]
+tasks = ["lora"]
+[peft.copies]
+script_notebook = "notebook"
+
+[setfit]
+repo = "huggingface/setfit"
+id_prefix = "setfit"
+licence = "Apache-2.0"
+link_only = false
+include = ["notebooks/**/*.ipynb"]
+exclude = []
+sparse = ["/notebooks/**/*.ipynb"]
+frameworks = ["setfit"]
+
+[trl]
+repo = "huggingface/trl"
+id_prefix = "trl"
+licence = "Apache-2.0"
+link_only = false
+include = ["examples/**/*.py", "examples/**/*.ipynb"]
+exclude = ["examples/datasets/**", "examples/**/harness/**", "examples/**/harnesses/**"]
+sparse = ["/examples/**/*.py", "/examples/**/*.ipynb"]
+frameworks = ["trl"]
+[trl.copies]
+script_notebook = "script"
+
+[smp]
+repo = "qubvel-org/segmentation_models.pytorch"
+id_prefix = "smp"
+licence = "MIT"
+link_only = false
+include = ["examples/**/*.ipynb"]
+exclude = []
+sparse = ["/examples/**/*.ipynb"]
+tasks = ["image-segmentation"]
+
+[sentence-transformers]
+repo = "huggingface/sentence-transformers"
+id_prefix = "sbert"
+licence = "Apache-2.0"
+link_only = false
+include = ["examples/**/*.py", "examples/**/*.ipynb"]
+exclude = ["examples/**/evaluation/**"]
+sparse = ["/examples/**/*.py", "/examples/**/*.ipynb"]
+frameworks = ["sentence-transformers"]
+tasks = ["embeddings"]

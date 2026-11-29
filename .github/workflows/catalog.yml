@@ -1,0 +1,109 @@
+name: catalog
+
+# Weekly rebuild of the recipe catalog (index only: links and metadata, never copies of notebooks).
+# Clones the sources (blobless, sparse), runs crawl -> extract -> build -> evaluate, and publishes
+# catalog.sqlite as a workflow artifact and as an asset of the rolling `catalog` release.
+# Cloned repos are data: the pipeline parses them as JSON / text and never runs or installs them.
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"  # Mondays 04:17 UTC
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Upload catalog.sqlite to the `catalog` release"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalog
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write  # release upload
+    env:
+      WORK: catalog-build/_work
+      PY: "3.12"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install Python
+        run: uv python install "$PY"
+
+      - name: Restore source clones
+        uses: actions/cache@v4
+        with:
+          path: catalog-build/_work/src
+          key: catalog-src-${{ github.run_id }}
+          restore-keys: catalog-src-
+
+      - name: Previous catalog (for id aliases)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$WORK/prev"
+          gh release download catalog --pattern catalog.sqlite --dir "$WORK/prev" || echo "no previous release"
+
+      - name: Crawl (clone or fetch from github.com)
+        run: uv run --no-project --python "$PY" python -I catalog-build/crawl.py --src "$WORK/src" --out "$WORK/out" --sync
+
+      - name: Extract
+        run: uv run --no-project --python "$PY" python -I catalog-build/extract.py --src "$WORK/src" --out "$WORK/out"
+
+      - name: Enrich (only when the ANTHROPIC_API_KEY secret is set)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "no key: skipped"; exit 0; fi
+          uv run --no-project --python "$PY" python -I catalog-build/enrich.py --out "$WORK/out" \
+            --cache "$WORK/src/.enrich-cache" --output "$WORK/out/enrichment.jsonl" --limit 500
+
+      - name: Build
+        run: |
+          prev=""; [ -f "$WORK/prev/catalog.sqlite" ] && prev="--previous $WORK/prev/catalog.sqlite"
+          enr="catalog-build/enrichment.jsonl"; [ -f "$WORK/out/enrichment.jsonl" ] && enr="$WORK/out/enrichment.jsonl"
+          uv run --no-project --python "$PY" python -I catalog-build/build.py --out "$WORK/out" \
+            --db "$WORK/out/catalog.sqlite" --enrichment "$enr" $prev
+
+      - name: Evaluate
+        run: uv run --no-project --python "$PY" python -I catalog-build/evaluate.py --out "$WORK/out"
+
+      - name: Size check (the wheel ships it; keep it under 8 MB)
+        run: |
+          size=$(stat -c %s "$WORK/out/catalog.sqlite")
+          echo "catalog.sqlite: $size bytes"
+          [ "$size" -lt 8388608 ]
+
+      - name: Catalog tests against the new file
+        run: |
+          cp "$WORK/out/catalog.sqlite" src/gpu_rich/catalog/data/catalog.sqlite
+          uv run --python "$PY" --group dev pytest tests/catalog -q
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catalog-${{ github.run_number }}
+          path: |
+            catalog-build/_work/out/catalog.sqlite
+            catalog-build/_work/out/evaluation.json
+            catalog-build/_work/out/crawl_stats.json
+            catalog-build/_work/out/extract_stats.json
+            catalog-build/_work/out/build_stats.json
+          retention-days: 30
+
+      - name: Publish to the `catalog` release
+        if: github.event_name == 'schedule' || inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view catalog >/dev/null 2>&1 || \
+            gh release create catalog --title "Recipe catalog" --notes "Rebuilt weekly by .github/workflows/catalog.yml." --prerelease
+          gh release upload catalog "$WORK/out/catalog.sqlite" "$WORK/out/evaluation.json" --clobber

@@ -1,0 +1,332 @@
+{
+ "note": "Labels under the fit rule in queries.json. Phase 0 labels are copied unchanged where the id did not change; new labels were added for ids that the bigger index brings into a top 5. One judge (the agent that built the catalog), labels from title, tasks, models, trains flag and a look at the file for doubtful cases. No second rater.",
+ "fits": {
+  "fine-tune whisper for my language": {
+   "unsloth/nb/whisper": true,
+   "hf/diffusers/speech-to-image": false,
+   "hf/transformers-doc/en/pytorch/quicktour": false,
+   "hf/transformers-doc/en/pytorch/audio-text-to-text": false,
+   "hf/transformers-doc/en/pytorch/tf-xla": false,
+   "peft/examples/int8-training/peft-bnb-whisper-large-v2-training": true,
+   "peft/examples/int8-training/peft-adalora-whisper-large-training": true
+  },
+  "lora fine tune llama on custom dataset": {
+   "unsloth/nb/gpt-oss-20b-reinforcement-learning-grpo-minesweeper-game-bf16": false,
+   "unsloth/nb/llama-fp8-grpo": false,
+   "unsloth/nb/qwen3-moe": false,
+   "niels/llava-next/fine-tune-llavanext-on-a-custom-dataset-with-pytorch-lightning": false,
+   "unsloth/nb/advanced-llama3-1-3b-grpo-lora": false,
+   "unsloth/nb/llama3-1-8b-grpo": false,
+   "unsloth/nb/llama3-8b-alpaca": true,
+   "unsloth/nb/llama3-8b-orpo": false,
+   "unsloth/nb/llama3-8b-conversational": true,
+   "peft/examples/eva-finetuning/eva-finetuning": true,
+   "peft/examples/eva-finetuning/eva-finetuning-multi-accelerator": true,
+   "peft/examples/dora-finetuning/qdora-finetuning": true,
+   "peft/examples/bdlora-finetuning/bdlora-peft-demo": true
+  },
+  "train yolo object detection": {
+   "niels/yolos/fine-tuning-yolos-for-object-detection-on-custom-dataset-balloon": true,
+   "niels/yolos/yolos-minimal-inference-example": false,
+   "niels/vitpose/inference-with-vitpose-for-body-pose-estimation": false,
+   "hf/transformers-doc/en/pytorch/object-detection": false,
+   "niels/huggingface-vision-ecosystem-overview-june-2022": false,
+   "niels/detr/fine-tuning-detrforobjectdetection-on-custom-dataset-balloon": false,
+   "ultralytics/notebooks/how-to-train-ultralytics-yolo-on-kitti-detection-dataset": true,
+   "ultralytics/notebooks/how-to-train-ultralytics-yolo-on-construction-ppe-detection-dataset": true,
+   "roboflow/notebooks/train-yolo-nas-on-custom-dataset": true,
+   "roboflow/notebooks/train-yolov8-obb": true,
+   "roboflow/notebooks/train-yolov8-object-detection-on-custom-dataset": true,
+   "roboflow/notebooks/train-yolov10-object-detection-on-custom-dataset": true,
+   "roboflow/notebooks/how-to-use-yolo8v-with-sam": false,
+   "ultralytics/notebooks/how-to-train-ultralytics-yolo-on-homeobjects-dataset": true
+  },
+  "image classification vit fine-tuning": {
+   "niels/vitmae/vit-mae-visualization-demo": false,
+   "niels/visiontransformer/quick-demo-of-huggingface-version-of-vision-transformer-inference": false,
+   "hf/transformers-doc/en/pytorch/zero-shot-image-classification": false,
+   "hf/examples/zeroshot-object-detection-with-owlvit": false,
+   "niels/visiontransformer/fine-tuning-the-vision-transformer-on-cifar-10-with-pytorch-lightning": true,
+   "niels/visiontransformer/fine-tuning-the-vision-transformer-on-cifar-10-with-the-trainer": true,
+   "hf/transformers-doc/en/pytorch/knowledge-distillation-for-image-classification": false,
+   "hf/transformers-doc/en/pytorch/image-classification": true,
+   "hf/sagemaker/09-image-classification-vision-transformer/sagemaker-notebook": false,
+   "peft/examples/adamss-finetuning/image-classification-adamss-asa": true,
+   "peft/examples/frod-finetuning/frod-image-classification": true,
+   "keras/examples/vision/ipynb/image-classification-with-vision-transformer": true,
+   "hf-cookbook/notebooks/en/fine-tuning-vit-custom-dataset": true
+  },
+  "text classification bert": {
+   "niels/bert/fine-tuning-bert-and-friends-for-multi-label-text-classification": true,
+   "hf/course/videos/tf-predictions": true,
+   "hf/course/videos/token-processing": false,
+   "hf/course/videos/tensorflow-finetuning": true,
+   "hf/course/videos/tf-lr-scheduling": false,
+   "unsloth/nb/bert-classification": true,
+   "peft/examples/frod-finetuning/frod-text-classification": true,
+   "peft/examples/evaluation/lora-lm-eval": false
+  },
+  "fine tune gemma 4bit": {
+   "unsloth/nb/gemma3n-4b-audio": false,
+   "unsloth/nb/gemma4-e4b-text": true,
+   "unsloth/nb/gemma4-e4b-dpo": false,
+   "unsloth/nb/gemma3-1b-grpo": false,
+   "unsloth/nb/gemma3-270m": true,
+   "hf/peft/gemma-7b-english-quotes": true,
+   "unsloth/nb/gemma4-31b-text": true,
+   "unsloth/nb/gemma4-e2b-reinforcement-learning-sudoku-game": false,
+   "peft/examples/sequence-classification/lora-torchao-8bit": false,
+   "gemma-cookbook/gemma/gemma-3n-finetuned-lora-unsloth-on-mental-health-dataset": true,
+   "hf/examples/paligemma/fine-tune-paligemma": false
+  },
+  "stable diffusion dreambooth": {
+   "hf/diffusers/sd-dreambooth-training": true,
+   "hf/diffusers/sd-dreambooth-inference": true,
+   "hf/diffusers-doc/en/pytorch/dreambooth": true,
+   "hf/diffusers-doc/en/pytorch/loading-adapters": false,
+   "hf/diffusers-doc/en/pytorch/lora": false,
+   "hf/diffusers/sdxl-dreambooth-lora": true,
+   "hf/diffusers/sdxl-dreambooth-lora-advanced-example": true,
+   "peft/examples/stable-diffusion/train-dreambooth": true,
+   "diffusers/examples/advanced-diffusion-training/train-dreambooth-lora-sd15-advanced": true,
+   "diffusers/examples/advanced-diffusion-training/train-dreambooth-lora-sdxl-advanced": true
+  },
+  "sentence embeddings fine-tuning": {
+   "hf/course/videos/semantic-search": false,
+   "hf/course/en/chapter5/section6-tf": false,
+   "hf/setfit-doc/en/pytorch/classification-heads": false,
+   "unsloth/nb/all-minilm-l6-v2": true,
+   "hf/setfit-doc/en/pytorch/zero-shot": false,
+   "unsloth/nb/embeddinggemma2-300m-audio": false,
+   "unsloth/nb/embeddinggemma2-300m-image-text": false,
+   "unsloth/nb/qwen3-embedding-0-6b": true,
+   "sbert/examples/sentence-transformer/training/hpo/hpo-nli": true,
+   "sbert/examples/sentence-transformer/training/avg-word-embeddings/training-stsbenchmark-avg-word-embeddings": true,
+   "sbert/examples/sentence-transformer/unsupervised-learning/ct/train-askubuntu-ct": true,
+   "sbert/examples/sentence-transformer/unsupervised-learning/ct/train-stsb-ct": true,
+   "sbert/examples/sentence-transformer/unsupervised-learning/simcse/train-askubuntu-simcse": true,
+   "sbert/examples/sentence-transformer/applications/clustering/kmeans": false,
+   "sbert/examples/sentence-transformer/applications/clustering/agglomerative": false
+  },
+  "document question answering layoutlm": {
+   "niels/layoutlm/fine-tuning-layoutlmfortokenclassification-on-funsd": false,
+   "niels/layoutlm/add-image-embeddings-to-layoutlm": false,
+   "niels/layoutlm/fine-tuning-layoutlmforsequenceclassification-on-rvl-cdip": false,
+   "niels/layoutlmv2/cord/fine-tuning-layoutlmv2fortokenclassification-on-cord": false,
+   "niels/lilt/fine-tune-lilt-on-a-custom-dataset-in-any-language": false,
+   "niels/layoutlmv2/docvqa/fine-tuning-layoutlmv2forquestionanswering-on-docvqa": true,
+   "hf/transformers-doc/en/pytorch/document-question-answering": true,
+   "niels/layoutlmv2/funsd/fine-tuning-layoutlmv2fortokenclassification-on-funsd": false,
+   "niels/donut/docvqa/quick-inference-with-donut-for-docvqa": false,
+   "peft/examples/token-classification/peft-lora-token-cls": false
+  },
+  "text to speech fine-tune": {
+   "hf/diffusers/speech-to-image": false,
+   "hf/transformers-doc/en/pytorch/text-to-speech": true,
+   "hf/examples/speech-recognition": false,
+   "hf/examples/multi-lingual-speech-recognition": false,
+   "hf/course/en/chapter9/section7": false,
+   "unsloth/nb/oute-tts-1b": true,
+   "unsloth/nb/llasa-tts-1b": true,
+   "unsloth/nb/spark-tts-0-5b": true,
+   "unsloth/nb/sesame-csm-1b-tts": true,
+   "unsloth/nb/orpheus-3b-tts": true
+  },
+  "train tokenizer from scratch": {
+   "hf/course/en/chapter7/section6-tf": false,
+   "hf/course/en/chapter7/section6-pt": false,
+   "hf/examples/tokenizer-training": true,
+   "hf/examples/language-modeling-from-scratch": false,
+   "hf/examples/masked-language-modeling-flax": false,
+   "hf/course/en/chapter6/section8": true,
+   "hf/course/videos/building-tokenizer": true,
+   "hf/course/videos/train-new-tokenizer": true,
+   "llms-from-scratch/ch04/02-performance-analysis/flops-analysis": false,
+   "keras/examples/generative/ipynb/text-generation-gpt": false,
+   "llms-from-scratch/ch05/14-ch05-with-other-llms/ch05-qwen3": false,
+   "keras/guides/ipynb/keras-hub/transformer-pretraining": false,
+   "llms-from-scratch/ch02/05-bpe-from-scratch/bpe-from-scratch-simple": true
+  },
+  "vision language model fine-tune": {
+   "niels/perceiver/perceiver-for-masked-language-modeling-and-image-classification": false,
+   "niels/vilt/vilt-for-natural-language-visual-reasoning": false,
+   "niels/perceiver/perceiver-for-multimodal-autoencoding": false,
+   "niels/blip-2/chat-with-blip-2": false,
+   "hf/transformers-doc/en/pytorch/any-to-any": false,
+   "hf/examples/image-captioning-blip": true,
+   "hf/examples/paligemma/fine-tune-paligemma": true,
+   "hf/peft/fine-tune-blip2-on-an-image-captioning-dataset-peft": true,
+   "unsloth/nb/muse-glimmer-30b-multimodal": true,
+   "hf/examples/idefics/finetune-image-captioning-peft": true,
+   "sbert/examples/sentence-transformer/training/multimodal/training-visual-document-retrieval": false,
+   "trl/examples/sft-gemma3/sft-gemma3": false,
+   "trl/examples/gold-qwen3-vl/gold-qwen3-vl": false,
+   "trl/examples/sft-gemma3-vision/sft-gemma3-vision": true,
+   "trl/examples/rloo-visual-math/rloo-visual-math": false,
+   "trl/examples/grpo-carla/carla-vlm": false,
+   "trl/examples/grpo-carla/carla-vlm-gemma": false,
+   "trl/examples/grpo-browsergym/grpo-browsergym": false,
+   "trl/examples/dpo-reduce-hallucinations/dpo-reduce-hallucinations": false
+  },
+  "qlora mistral instruction tuning": {
+   "niels/mistral/supervised-fine-tuning-sft-of-an-llm-using-hugging-face-tooling": true,
+   "hf/sagemaker/28-train-llms-with-qlora/sagemaker-notebook": false,
+   "unsloth/nb/mistral-v0-3-7b-grpo": false,
+   "unsloth/nb/mistral-small-22b-alpaca": true,
+   "unsloth/nb/mistral-v0-3-7b-conversational": true,
+   "unsloth/nb/mistral-v0-3-7b-cpt": false,
+   "peft/examples/causal-language-modeling/peft-lora-clm-with-additional-tokens": true
+  },
+  "fine-tune llava on my own images": {
+   "niels/vip-llava/inference-with-vip-llava-for-fine-grained-vqa": false,
+   "niels/llava/inference-with-llava-for-multimodal-generation": false,
+   "niels/videollava/inference-with-video-llava": false,
+   "niels/llava/fine-tune-llava-on-a-custom-dataset-with-pytorch-lightning": true,
+   "niels/llava-next-video/fine-tune-llava-next-video-with-hftrainer": false,
+   "niels/videollava/fine-tune-video-llava": false,
+   "hf/transformers-doc/en/pytorch/video-text-to-text": false,
+   "trl/examples/sft-visual-chat/sft-visual-chat": true,
+   "trl/examples/sft-gemma3-vision/sft-gemma3-vision": false
+  },
+  "named entity recognition custom dataset": {
+   "niels/bert/custom-named-entity-recognition-with-bert-only-first-wordpiece": true,
+   "niels/bert/custom-named-entity-recognition-with-bert": true,
+   "hf/transformers-doc/en/pytorch/task-summary": false,
+   "niels/layoutxlm/fine-tuning-layoutxlm-on-xfund-for-token-classification-using-huggingface-trainer": false,
+   "hf/transformers-doc/en/pytorch/token-classification": true,
+   "keras/examples/nlp/ipynb/ner-transformers": true,
+   "peft/examples/token-classification/peft-lora-ner": true
+  },
+  "semantic segmentation segformer training": {
+   "niels/segformer/fine-tune-segformer-on-custom-dataset-rugd": true,
+   "niels/segformer/fine-tune-segformer-on-custom-dataset": true,
+   "niels/segformer/segformer-inference-notebook": false,
+   "hf/transformers-doc/en/pytorch/semantic-segmentation": true,
+   "niels/maskformer/inference/inference-with-maskformer-for-semantic-panoptic-segmentation": false,
+   "hf/examples/semantic-segmentation": true,
+   "niels/maskformer/fine-tuning/fine-tuning-maskformerforinstancesegmentation-on-semantic-sidewalk": false,
+   "roboflow/notebooks/train-segformer-segmentation-on-custom-data": true,
+   "hf-cookbook/notebooks/en/semantic-segmentation-fine-tuning-inference": true,
+   "peft/examples/semantic-segmentation/semantic-segmentation-peft-lora": true
+  },
+  "summarization t5 fine-tune": {
+   "hf/course/videos/summarization-processing": false,
+   "niels/t5/fine-tuning-dutch-t5-base-on-cnn-daily-mail-for-summarization-on-tpu-using-huggingface-accelerate": false,
+   "hf/transformers-doc/en/pytorch/summarization": true,
+   "hf/examples/summarization-ort": true,
+   "hf/examples/summarization": true,
+   "hf/sagemaker/08-distributed-summarization-bart-t5/sagemaker-notebook": false,
+   "hf/transformers-doc/en/pytorch/task-summary": false
+  },
+  "speech recognition wav2vec2 low resource language": {
+   "hf/transformers-doc/en/pytorch/task-summary": false,
+   "hf/examples/multi-lingual-speech-recognition": true,
+   "hf/transformers-doc/en/pytorch/asr": true,
+   "hf/examples/speech-recognition": true,
+   "hf/transformers-doc/quicktour": false,
+   "hf/sagemaker/20-automatic-speech-recognition-inference/sagemaker-notebook": false,
+   "hf/examples/audio-classification": false
+  },
+  "grpo reasoning model training": {
+   "unsloth/nb/qwen3-4b-grpo": true,
+   "unsloth/nb/deepseek-r1-0528-qwen3-8b-grpo": true,
+   "unsloth/nb/nemo-gym-sudoku": false,
+   "unsloth/nb/nemo-gym-multi-environment": false,
+   "unsloth/nb/advanced-llama3-2-3b-grpo-lora": true,
+   "unsloth/nb/advanced-llama3-1-3b-grpo-lora": true,
+   "hf-cookbook/notebooks/en/trl-grpo-reasoning-advanced-reward": true,
+   "hf-cookbook/notebooks/en/fine-tuning-llm-grpo-trl": true,
+   "hf-cookbook/notebooks/en/fine-tuning-vlm-grpo-trl": true,
+   "hf-cookbook/notebooks/en/grpo-vllm-online-training": true
+  },
+  "sdxl lora training": {
+   "hf/diffusers/sdxl-instantid-img2img-face-to-all": false,
+   "hf/diffusers/ip-adapter-negative-noise": false,
+   "hf/diffusers-doc/en/pytorch/inference-with-lcm": false,
+   "hf/diffusers/exploring-simple-optimizations-for-sdxl": false,
+   "hf/diffusers-doc/en/pytorch/sdxl-turbo": false,
+   "hf/diffusers/sdxl-dreambooth-lora": true,
+   "hf/diffusers/sdxl-dreambooth-lora-advanced-example": true,
+   "hf/diffusers-doc/en/pytorch/inference-with-tcd-lora": false,
+   "diffusers/examples/dreambooth/train-dreambooth-lora-sdxl": true,
+   "diffusers/examples/consistency-distillation/train-lcm-distill-lora-sdxl-wds": false,
+   "diffusers/examples/research-projects/diffusion-orpo/train-diffusion-orpo-sdxl-lora": false,
+   "diffusers/examples/t2i-adapter/train-t2i-adapter-sdxl": false,
+   "diffusers/examples/text-to-image/train-text-to-image-lora-sdxl": true,
+   "diffusers/examples/consistency-distillation/train-lcm-distill-lora-sdxl": false
+  },
+  "train ppo agent atari": {
+   "cleanrl/cleanrl/ppo-atari": true,
+   "cleanrl/cleanrl/ppo-pettingzoo-ma-atari": true,
+   "cleanrl/cleanrl/ppo-atari-envpool": true,
+   "cleanrl/cleanrl/sac-atari": false,
+   "cleanrl/cleanrl/ppo-atari-lstm": true
+  },
+  "dreambooth lora flux training script": {
+   "diffusers/examples/dreambooth/train-dreambooth-lora-flux": true,
+   "diffusers/examples/research-projects/flux-lora-quantization/train-dreambooth-lora-flux-miniature": true,
+   "diffusers/examples/dreambooth/train-dreambooth-lora-flux2": true,
+   "diffusers/examples/dreambooth/train-dreambooth-lora-flux-kontext": true,
+   "diffusers/examples/dreambooth/train-dreambooth-lora-flux2-klein": true
+  },
+  "fine-tune yolo11 on custom dataset": {
+   "roboflow/notebooks/train-yolo11-object-detection-on-custom-dataset": true,
+   "roboflow/notebooks/train-yolo11-instance-segmentation-on-custom-dataset": true,
+   "roboflow/notebooks/nvidia-launchables/how-to-finetune-rf-detr-on-segmentation-dataset-a100": false,
+   "niels/yolos/fine-tuning-yolos-for-object-detection-on-custom-dataset-balloon": false,
+   "niels/detr/fine-tuning-detrforobjectdetection-on-custom-dataset-balloon": false
+  },
+  "gpt from scratch pretraining": {
+   "keras/examples/generative/ipynb/text-generation-with-miniature-gpt": true,
+   "hf/course/en/chapter7/section6-tf": true,
+   "hf/course/en/chapter7/section6-pt": true,
+   "llms-from-scratch/ch04/01-main-chapter-code/ch04": false,
+   "llms-from-scratch/ch02/02-bonus-bytepair-encoder/compare-bpe-tiktoken": false,
+   "keras/examples/generative/ipynb/text-generation-gpt": true
+  },
+  "keras image segmentation unet": {
+   "keras/guides/ipynb/keras-hub/semantic-segmentation-deeplab-v3": false,
+   "keras/examples/vision/ipynb/oxford-pets-image-segmentation": true,
+   "keras/examples/vision/ipynb/fully-convolutional-network": false,
+   "smp/examples/save-load-model-and-share-with-hf-hub": false,
+   "keras/examples/vision/ipynb/basnet-segmentation": false
+  },
+  "dqn reinforcement learning cartpole": {
+   "cleanrl/cleanrl/dqn": true,
+   "pytorch-tutorials/intermediate-source/reinforcement-q-learning": true,
+   "cleanrl/cleanrl/qdagger-dqn-atari-impalacnn": false,
+   "cleanrl/cleanrl/ppo": false,
+   "cleanrl/cleanrl/pqn": false
+  },
+  "fine-tune llama 3 with qlora": {
+   "peft/examples/orthogonal-subspace-learning/osf-continual-learning": false,
+   "peft/examples/eva-finetuning/eva-finetuning": false,
+   "diffusers/examples/dreambooth/train-dreambooth-lora-hidream": false,
+   "peft/examples/dora-finetuning/qdora-finetuning": true,
+   "llama-cookbook/getting-started/distillation/distillation": false,
+   "unsloth/nb/llama3-1-8b-grpo": false
+  },
+  "setfit few-shot text classification": {
+   "setfit/notebooks/zero-shot-classification": true,
+   "setfit/notebooks/multilabel-hoc": true,
+   "hf-cookbook/notebooks/en/labelling-feedback-setfit": false,
+   "setfit/notebooks/text-classification-multilabel": true,
+   "setfit/notebooks/text-classification": true
+  },
+  "train variational autoencoder": {
+   "keras/examples/generative/ipynb/vae": true,
+   "keras/examples/generative/ipynb/vq-vae": true,
+   "keras/examples/generative/ipynb/molecule-generation": true,
+   "keras/guides/ipynb/intro-to-keras-for-researchers": true,
+   "diffusers/examples/research-projects/autoencoder-rae/train-autoencoder-rae": false
+  },
+  "rag with open source llm": {
+   "llama-cookbook/end-to-end-use-cases/customerservice-chatbots/rag-chatbot/vectorstore/mongodb/rag-mongodb-llama3-huggingface-open-source": true,
+   "hf-cookbook/notebooks/en/rag-with-hugging-face-gemma-mongodb": true,
+   "gemma-cookbook/gemma/gemma-1-rag-with-chromadb": true,
+   "gemma-cookbook/gemma/gemma-1-minimal-rag": true,
+   "llama-cookbook/3p-integrations/llamaindex/llamaindex-cookbook": false,
+   "gemma-cookbook/gemma/gemma-3-local-agentic-rag": true
+  }
+ }
+}

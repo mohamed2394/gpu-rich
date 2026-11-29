@@ -1,0 +1,304 @@
+{
+  "generated_at": "2026-11-29T10:08:57Z",
+  "catalog_built_at": "2026-11-29T10:08:40Z",
+  "sqlite_bytes": 6520832,
+  "entries": 2049,
+  "families": 1775,
+  "files_found": 3934,
+  "per_source": {
+    "hf-notebooks": {
+      "repo": "huggingface/notebooks",
+      "licence": "Apache-2.0",
+      "licence_detected": "Apache-2.0",
+      "files_found": 1525,
+      "after_copy_rules": 372,
+      "entries": 372,
+      "families": 347,
+      "copies_by_rule": {
+        "R3_translation": 936,
+        "R6_too_small": 3,
+        "R7_framework_copy": 212,
+        "R9_exact_dup": 2
+      }
+    },
+    "unsloth-notebooks": {
+      "repo": "unslothai/notebooks",
+      "licence": "LGPL-3.0",
+      "licence_detected": "LGPL-3.0",
+      "files_found": 610,
+      "after_copy_rules": 172,
+      "entries": 172,
+      "families": 87,
+      "copies_by_rule": {
+        "R2_excluded": 130,
+        "R4_vendor_copy": 306,
+        "R9_exact_dup": 2
+      }
+    },
+    "nielsrogge-tutorials": {
+      "repo": "NielsRogge/Transformers-Tutorials",
+      "licence": "MIT",
+      "licence_detected": "MIT",
+      "files_found": 153,
+      "after_copy_rules": 151,
+      "entries": 151,
+      "families": 145,
+      "copies_by_rule": {
+        "R1_checkpoint": 2
+      }
+    },
+    "hf-cookbook": {
+      "repo": "huggingface/cookbook",
+      "licence": "Apache-2.0",
+      "licence_detected": "Apache-2.0",
+      "files_found": 139,
+      "after_copy_rules": 72,
+      "entries": 72,
+      "families": 72,
+      "copies_by_rule": {
+        "R3_translation": 67
+      }
+    },
+    "keras-io": {
+      "repo": "keras-team/keras-io",
+      "licence": "Apache-2.0",
+      "licence_detected": "Apache-2.0",
+      "files_found": 263,
+      "after_copy_rules": 263,
+      "entries": 263,
+      "families": 260,
+      "copies_by_rule": {}
+    },
+    "llama-cookbook": {
+      "repo": "meta-llama/llama-cookbook",
+      "licence": "MIT",
+      "licence_detected": "MIT",
+      "files_found": 69,
+      "after_copy_rules": 68,
+      "entries": 50,
+      "families": 49,
+      "copies_by_rule": {
+        "R6_too_small": 1
+      }
+    },
+    "llms-from-scratch": {
+      "repo": "rasbt/LLMs-from-scratch",
+      "licence": "Apache-2.0",
+      "licence_detected": "Apache-2.0",
+      "files_found": 69,
+      "after_copy_rules": 61,
+      "entries": 61,
+      "families": 54,
+      "copies_by_rule": {
+        "R2_excluded": 7,
+        "R6_too_small": 1
+      }
+    },
+    "roboflow-notebooks": {
+      "repo": "roboflow/notebooks",
+      "licence": "none",
+      "licence_detected": "none",
+      "files_found": 98,
+      "after_copy_rules": 98,
+      "entries": 98,
+      "families": 95,
+      "copies_by_rule": {}
+    },
+    "ultralytics-notebooks": {
+      "repo": "ultralytics/notebooks",
+      "licence": "AGPL-3.0",
+      "licence_detected": "AGPL-3.0",
+      "files_found": 20,
+      "after_copy_rules": 19,
+      "entries": 19,
+      "families": 11,
+      "copies_by_rule": {
+        "R6_too_small": 1
+      }
+    },
+    "mistral-cookbook": {
+      "repo": "mistralai/cookbook",
+      "licence": "MIT",
+      "licence_detected": "MIT",
+      "files_found": 119,
+      "after_copy_rules": 109,
+      "entries": 29,
+      "families": 29,
+      "copies_by_rule": {
+        "R2_excluded": 8,
+        "R6_too_small": 1,
+        "R9_exact_dup": 1
+      }
+    },
+    "gemma-cookbook": {
+      "repo": "google-gemini/gemma-cookbook",
+      "licence": "Apache-2.0",
+      "licence_detected": "Apache-2.0",
+      "files_found": 153,
+      "after_copy_rules": 152,
+      "entries": 152,
+      "families": 148,
+      "copies_by_rule": {
+        "R9_exact_dup": 1
+      }
+    },
+    "diffusers": {
+      "repo": "huggingface/diffusers",
+      "licence": "Apache-2.0",
+      "licence_detected": "Apache-2.0",
+      "files_found": 97,
+      "after_copy_rules": 94,
+      "entries": 94,
+      "families": 52,
+      "copies_by_rule": {
+        "R7_framework_copy": 3
+      }
+    },
+    "pytorch-tutorials": {
+      "repo": "pytorch/tutorials",
+      "licence": "BSD-3-Clause",
+      "licence_detected": "BSD-3-Clause",
+      "files_found": 128,
+      "after_copy_rules": 115,
+      "entries": 115,
+      "families": 115,
+      "copies_by_rule": {
+        "R6_too_small": 13
+      }
+    },
+    "cleanrl": {
+      "repo": "vwxyzjn/cleanrl",
+      "licence": "MIT",
+      "licence_detected": "MIT",
+      "files_found": 33,
+      "after_copy_rules": 27,
+      "entries": 27,
+      "families": 18,
+      "copies_by_rule": {
+        "R7_framework_copy": 6
+      }
+    },
+    "peft": {
+      "repo": "huggingface/peft",
+      "licence": "Apache-2.0",
+      "licence_detected": "Apache-2.0",
+      "files_found": 152,
+      "after_copy_rules": 122,
+      "entries": 122,
+      "families": 94,
+      "copies_by_rule": {
+        "R2_excluded": 17,
+        "R6_too_small": 11,
+        "R8_script_notebook": 1,
+        "R9_exact_dup": 1
+      }
+    },
+    "setfit": {
+      "repo": "huggingface/setfit",
+      "licence": "Apache-2.0",
+      "licence_detected": "Apache-2.0",
+      "files_found": 11,
+      "after_copy_rules": 11,
+      "entries": 11,
+      "families": 11,
+      "copies_by_rule": {}
+    },
+    "trl": {
+      "repo": "huggingface/trl",
+      "licence": "Apache-2.0",
+      "licence_detected": "Apache-2.0",
+      "files_found": 98,
+      "after_copy_rules": 71,
+      "entries": 71,
+      "families": 65,
+      "copies_by_rule": {
+        "R2_excluded": 22,
+        "R6_too_small": 1,
+        "R8_script_notebook": 4
+      }
+    },
+    "smp": {
+      "repo": "qubvel-org/segmentation_models.pytorch",
+      "licence": "MIT",
+      "licence_detected": "MIT",
+      "files_found": 8,
+      "after_copy_rules": 8,
+      "entries": 8,
+      "families": 6,
+      "copies_by_rule": {}
+    },
+    "sentence-transformers": {
+      "repo": "huggingface/sentence-transformers",
+      "licence": "Apache-2.0",
+      "licence_detected": "Apache-2.0",
+      "files_found": 189,
+      "after_copy_rules": 162,
+      "entries": 162,
+      "families": 117,
+      "copies_by_rule": {
+        "R2_excluded": 14,
+        "R6_too_small": 13
+      }
+    }
+  },
+  "field_coverage": {
+    "n": 2049,
+    "summary_pct": 88.2,
+    "task_pct": 91.4,
+    "framework_pct": 95.7,
+    "model_id_pct": 50.1,
+    "dataset_id_pct": 30.5,
+    "dependencies_pct": 64.7,
+    "vram_known_pct": 35.1,
+    "vram_source": {
+      "unknown": 1329,
+      "inferred": 623,
+      "observed": 97
+    },
+    "trains_pct": 53.4,
+    "needs_gpu_pct": 90.3,
+    "blockers_any_pct": 35.7,
+    "secrets_any_pct": 32.8,
+    "kaggle_url_pct": 6.1,
+    "colab_url_pct": 74.3,
+    "last_commit_per_file_pct": 66.1,
+    "with_variants_pct": 19.4
+  },
+  "evaluation": {
+    "dev": {
+      "precision_at_5_pct": 71.7,
+      "rank1_ok": "9/12",
+      "queries_with_0_fit": [],
+      "unjudged_total": 0
+    },
+    "heldout": {
+      "precision_at_5_pct": 72.5,
+      "rank1_ok": "7/8",
+      "queries_with_0_fit": [],
+      "unjudged_total": 0
+    },
+    "heldout_new": {
+      "precision_at_5_pct": 64.0,
+      "rank1_ok": "8/10",
+      "queries_with_0_fit": [],
+      "unjudged_total": 0
+    }
+  },
+  "phase0_spike_numbers": {
+    "dev": {
+      "precision_at_5_pct": 56.7,
+      "rank1_ok": "9/12"
+    },
+    "heldout": {
+      "precision_at_5_pct": 52.5,
+      "rank1_ok": "5/8"
+    }
+  },
+  "latency": {
+    "n_queries": 50,
+    "median_ms": 11.77,
+    "p95_ms": 23.79,
+    "max_ms": 79.94,
+    "note": "in-process, warm file, ranking included; CLI start-up is extra"
+  }
+}

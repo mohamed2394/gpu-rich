@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>gpu-rich — implementation plan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font-body: 'IBM Plex Sans', 'Segoe UI', sans-serif;
+    --font-mono: 'IBM Plex Mono', 'SF Mono', Consolas, monospace;
+    --bg: #f6f3ea;
+    --surface: #fffdf7;
+    --surface2: #efeadc;
+    --border: rgba(40, 34, 20, 0.14);
+    --text: #231f15;
+    --text-dim: #6b6452;
+    --amber: #b45309;
+    --amber-dim: rgba(180, 83, 9, 0.10);
+    --green: #047857;
+    --green-dim: rgba(4, 120, 87, 0.10);
+    --blue: #1d4e89;
+    --blue-dim: rgba(29, 78, 137, 0.10);
+    --red: #b42318;
+    --red-dim: rgba(180, 35, 24, 0.09);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15130e;
+      --surface: #1e1b14;
+      --surface2: #29251b;
+      --border: rgba(255, 244, 214, 0.13);
+      --text: #f1ead8;
+      --text-dim: #a89f88;
+      --amber: #f5a524;
+      --amber-dim: rgba(245, 165, 36, 0.13);
+      --green: #34d399;
+      --green-dim: rgba(52, 211, 153, 0.12);
+      --blue: #7cb7f5;
+      --blue-dim: rgba(124, 183, 245, 0.12);
+      --red: #f97066;
+      --red-dim: rgba(249, 112, 102, 0.12);
+    }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.6;
+    padding: 36px 40px 80px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition-duration: 0.01ms !important; }
+  }
+
+  /* ---------- layout + nav ---------- */
+  .wrap { max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: 190px 1fr; gap: 0 44px; }
+  .main { min-width: 0; }
+  .toc { position: sticky; top: 24px; align-self: start; padding: 14px 0; grid-row: 1 / -1; max-height: calc(100dvh - 48px); overflow-y: auto; }
+  .toc-title { font-family: var(--font-mono); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); padding-bottom: 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+  .toc a { display: block; font-size: 12.5px; color: var(--text-dim); text-decoration: none; padding: 5px 8px; border-radius: 5px; border-left: 2px solid transparent; line-height: 1.35; margin-bottom: 1px; transition: color .15s, background .15s; }
+  .toc a:hover { color: var(--text); background: var(--surface2); }
+  .toc a.active { color: var(--text); border-left-color: var(--amber); }
+  @media (max-width: 1000px) {
+    body { padding: 0 18px 60px; }
+    .wrap { grid-template-columns: 1fr; }
+    .toc { position: sticky; top: 0; z-index: 200; max-height: none; display: flex; gap: 4px; overflow-x: auto; background: var(--bg); border-bottom: 1px solid var(--border); padding: 10px 18px; margin: 0 -18px; grid-row: auto; }
+    .toc::-webkit-scrollbar { display: none; }
+    .toc-title { display: none; }
+    .toc a { white-space: nowrap; flex-shrink: 0; border-left: none; border-bottom: 2px solid transparent; padding: 6px 10px; font-size: 12px; }
+    .toc a.active { border-bottom-color: var(--amber); background: var(--surface); }
+    .main { padding-top: 20px; }
+    .sec-head { scroll-margin-top: 56px; }
+  }
+
+  /* ---------- type ---------- */
+  h1 { font-size: 46px; font-weight: 700; letter-spacing: -1.4px; line-height: 1.05; text-wrap: balance; }
+  h1 .mono { font-family: var(--font-mono); font-weight: 600; color: var(--amber); letter-spacing: -2px; }
+  .lede { font-size: 19px; line-height: 1.5; max-width: 760px; margin: 14px 0 22px; color: var(--text); }
+  .meta { font-family: var(--font-mono); font-size: 12px; color: var(--text-dim); margin-bottom: 26px; }
+  .sec-head { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; margin: 58px 0 6px; padding-top: 18px; border-top: 2px solid var(--text); scroll-margin-top: 20px; }
+  .sec-head .num { font-family: var(--font-mono); font-size: 13px; color: var(--amber); font-weight: 600; margin-right: 10px; letter-spacing: 0; vertical-align: middle; }
+  .sec-sub { color: var(--text-dim); max-width: 760px; margin-bottom: 20px; }
+  h3 { font-size: 16px; font-weight: 600; margin: 28px 0 10px; }
+  p { max-width: 780px; }
+  p + p { margin-top: 10px; }
+  code, kbd { font-family: var(--font-mono); font-size: 0.86em; background: var(--surface2); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
+  pre { font-family: var(--font-mono); font-size: 12.5px; line-height: 1.55; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; overflow-x: auto; margin: 10px 0 16px; }
+  pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: normal; }
+  a { color: var(--blue); }
+  ul, ol { padding-left: 22px; max-width: 780px; }
+  li { margin: 4px 0; }
+
+  /* ---------- hero ---------- */
+  .hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 28px; align-items: start; margin-bottom: 8px; }
+  .hero > * { min-width: 0; }
+  .term { background: #1b1811; color: #efe6cf; border-radius: 10px; padding: 16px 18px; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.7; overflow-x: auto; border: 1px solid rgba(255,244,214,.12); }
+  .term .p { color: #f5a524; }
+  .term .c { color: #8f866f; }
+  .term .ok { color: #34d399; }
+  @media (max-width: 1100px) { .hero { grid-template-columns: 1fr; } h1 { font-size: 34px; } }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 4px; }
+  .chip { font-family: var(--font-mono); font-size: 12px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); }
+  .chip b { color: var(--green); font-weight: 600; }
+
+  /* ---------- cards ---------- */
+  .grid { display: grid; gap: 14px; margin: 14px 0 18px; }
+  .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 900px) { .g2, .g3 { grid-template-columns: 1fr; } }
+  .ve-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; min-width: 0; overflow-wrap: break-word; }
+  .ve-card h4 { font-size: 14.5px; font-weight: 600; margin-bottom: 6px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .ve-card p, .ve-card li { font-size: 13.5px; color: var(--text-dim); }
+  .ve-card ul { padding-left: 18px; }
+  .ve-card.in { border-top: 3px solid var(--green); }
+  .ve-card.out { border-top: 3px solid var(--red); }
+  .ve-card.key { border-left: 3px solid var(--amber); }
+  .tag { font-family: var(--font-mono); font-size: 12px; font-weight: 500; padding: 2px 7px; border-radius: 4px; white-space: nowrap; }
+  .t-free { background: var(--green-dim); color: var(--green); }
+  .t-paid { background: var(--amber-dim); color: var(--amber); }
+  .t-risk { background: var(--red-dim); color: var(--red); }
+  .t-info { background: var(--blue-dim); color: var(--blue); }
+  .kv { display: grid; grid-template-columns: 76px 1fr; gap: 3px 10px; font-size: 13px; margin-top: 8px; }
+  .kv dt { font-family: var(--font-mono); font-size: 12px; color: var(--text-dim); padding-top: 2px; }
+  .kv dd { min-width: 0; overflow-wrap: anywhere; }
+
+  .callout { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--amber); border-radius: 0 10px 10px 0; padding: 14px 18px; margin: 16px 0; max-width: 820px; font-size: 14px; }
+  .callout.green { border-left-color: var(--green); }
+  .callout.red { border-left-color: var(--red); }
+  .callout strong { font-weight: 600; }
+
+  /* ---------- tables ---------- */
+  .tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); margin: 12px 0 18px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  caption { text-align: left; font-family: var(--font-mono); font-size: 12px; color: var(--text-dim); padding: 10px 14px 0; }
+  th { text-align: left; font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-dim); font-weight: 600; padding: 10px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 9px 14px; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: break-word; }
+  tr:last-child td { border-bottom: none; }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+  td code { white-space: nowrap; }
+
+  /* ---------- phases ---------- */
+  .phases { position: relative; margin: 18px 0; padding-left: 26px; border-left: 2px solid var(--border); max-width: 900px; }
+  .phase { position: relative; margin-bottom: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; }
+  .phase::before { content: ''; position: absolute; left: -34px; top: 18px; width: 14px; height: 14px; border-radius: 50%; background: var(--amber); border: 3px solid var(--bg); }
+  .phase h4 { font-size: 15px; font-weight: 600; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .phase .when { font-family: var(--font-mono); font-size: 12px; color: var(--text-dim); font-weight: 400; }
+  .phase ul { font-size: 13.5px; color: var(--text-dim); margin-top: 6px; }
+  .phase .done { font-size: 13px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); }
+  .phase .done b { color: var(--green); font-weight: 600; }
+
+  details { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin: 10px 0; max-width: 100%; }
+  summary { cursor: pointer; padding: 12px 16px; font-weight: 600; font-size: 14px; }
+  details > .inner { padding: 0 16px 14px; }
+  details pre { background: var(--surface2); }
+
+  .check { list-style: none; padding-left: 0; }
+  .check li { padding-left: 28px; position: relative; margin: 7px 0; }
+  .check li::before { content: ''; position: absolute; left: 0; top: 4px; width: 15px; height: 15px; border: 1.5px solid var(--text-dim); border-radius: 3px; }
+
+  /* ---------- mermaid shell ---------- */
+  .diagram-shell { position: relative; margin: 14px 0 20px; }
+  .diagram-shell__hint { font-family: var(--font-mono); font-size: 12px; color: var(--text-dim); margin-bottom: 8px; opacity: .8; }
+  .mermaid-wrap { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 32px 24px; overflow: hidden; display: flex; justify-content: center; align-items: center; min-height: 360px; cursor: grab; }
+  .mermaid-wrap.is-panning { cursor: grabbing; user-select: none; }
+  .zoom-controls { position: absolute; top: 8px; right: 8px; display: flex; gap: 2px; z-index: 10; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 2px; }
+  .zoom-controls button { width: 28px; height: 28px; border: none; background: transparent; color: var(--text-dim); font-family: var(--font-mono); font-size: 13px; cursor: pointer; border-radius: 4px; display: flex; align-items: center; justify-content: center; }
+  .zoom-controls button:hover { background: var(--surface2); color: var(--text); }
+  .zoom-label { font-family: var(--font-mono); font-size: 12px; color: var(--text-dim); padding: 0 6px; white-space: nowrap; align-self: center; }
+  .mermaid-viewport { position: relative; overflow: hidden; width: 100%; height: 100%; min-height: 300px; }
+  .mermaid-canvas { position: absolute; top: 0; left: 0; }
+  .mermaid .nodeLabel { font-family: var(--font-body) !important; font-size: 15px !important; }
+  .mermaid .edgeLabel { font-family: var(--font-mono) !important; font-size: 12px !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<nav class="toc" id="toc">
+  <div class="toc-title">Plan</div>
+  <a href="#s1">1. Goal and scope</a>
+  <a href="#s2">2. Current state</a>
+  <a href="#s3">3. Platforms</a>
+  <a href="#s4">4. Design</a>
+  <a href="#s5">5. Build sequence</a>
+  <a href="#s6">6. File map</a>
+  <a href="#s7">7. Contracts</a>
+  <a href="#s8">8. Risks and decisions</a>
+  <a href="#s9">9. Test plan</a>
+  <a href="#s10">10. Acceptance</a>
+  <a href="#s11">11. Your next steps</a>
+  <a href="#s12">12. Phase 0 results</a>
+  <a href="#s13">13. Build status</a>
+</nav>
+
+<div class="main">
+
+<!-- ================= HERO ================= -->
+<div class="hero">
+  <div>
+    <h1><span class="mono">gpu-rich</span><br>Free GPUs, driven from your terminal by your agent.</h1>
+    <p class="lede">One command-line tool sends a notebook or a training script to Kaggle, Colab, Modal, Hugging Face Jobs or NVIDIA Brev. A searchable index of public notebooks and fine-tuning recipes tells the agent what to run.</p>
+    <div class="meta">Implementation plan · written 2026-11-29 · build in progress · see section 13 for what works today</div>
+    <div class="chips">
+      <span class="chip"><b>v1</b> runs training jobs and any notebook</span>
+      <span class="chip"><b>5 backends</b> Kaggle · Colab · Modal · HF Jobs · Brev</span>
+      <span class="chip"><b>catalog</b> index only, tested along the way</span>
+      <span class="chip"><b>users</b> students, global, English</span>
+      <span class="chip"><b>phase 0</b> spikes done · section 12</span>
+      <span class="chip"><b>phase 1</b> passed: a LoRA fine-tune ran on a Kaggle T4 through the CLI · section 13</span>
+    </div>
+  </div>
+  <div class="term" aria-label="Example session">
+<span class="c"># the loop an agent runs for a student</span><br>
+<span class="p">$</span> gpu-rich search "fine-tune whisper small"<br>
+<span class="c">  hf-notebooks/audio/fine_tune_whisper · T4 · Apache-2.0</span><br>
+<span class="p">$</span> gpu-rich plan hf-notebooks/audio/fine_tune_whisper<br>
+<span class="c">  Kaggle T4 x2 · free · 21 h left this week</span><br>
+<span class="p">$</span> gpu-rich run hf-notebooks/audio/fine_tune_whisper --detach<br>
+<span class="ok">  run r-7f3a queued on kaggle</span><br>
+<span class="p">$</span> gpu-rich wait r-7f3a --timeout 300<br>
+<span class="c">  running · step 400/2000 · loss 0.41</span><br>
+<span class="p">$</span> gpu-rich pull r-7f3a<br>
+<span class="ok">  outputs/ saved · result.json · executed.ipynb</span>
+  </div>
+</div>
+
+<!-- ================= 1 ================= -->
+<div id="s1" class="sec-head"><span class="num">01</span>Goal and scope</div>
+<p class="sec-sub">A student with no budget asks an AI coding agent to train a model. The agent finds a recipe, picks a free GPU, runs the job, reads the logs, and brings the results back to the local folder.</p>
+
+<div class="grid g2">
+  <div class="ve-card in">
+    <h4>In scope for v1</h4>
+    <ul>
+      <li>Run a Python script or a <code>.ipynb</code> notebook on a remote GPU with one command.</li>
+      <li>Five backends: Kaggle, Google Colab, Modal, Hugging Face Jobs, NVIDIA Brev.</li>
+      <li>A router that reads live quota and picks the cheapest backend that fits the job.</li>
+      <li>Status, live logs, output download and cancel for every run.</li>
+      <li>A catalog that indexes public notebooks and recipes by link and metadata.</li>
+      <li>A skill pack (<code>SKILL.md</code>) so Claude Code, Codex, Gemini CLI and Qwen Code can drive the tool.</li>
+      <li><code>--json</code> output and stable exit codes on every command.</li>
+    </ul>
+  </div>
+  <div class="ve-card out">
+    <h4>Out of scope for v1</h4>
+    <ul>
+      <li>Model serving and public tunnels in the style of kllm. This can be a later backend feature.</li>
+      <li>Several accounts on one platform to stack free hours. Platform terms forbid it.</li>
+      <li>Keep-alive tricks that fake activity on an idle session.</li>
+      <li>Copies of third-party notebooks inside our repository. The catalog stores links.</li>
+      <li>Our own hand-written recipe collection. Tested status grows from real runs.</li>
+      <li>A web UI, a hosted service, or user accounts.</li>
+      <li>Native Windows support for the Colab backend, because the Colab CLI supports Linux and macOS only.</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ================= 2 ================= -->
+<div id="s2" class="sec-head"><span class="num">02</span>Current state</div>
+<p class="sec-sub">The local folder <code>gpu-poor/</code> is an empty git repository. The starting material is kllm and the tools that already exist.</p>
+
+<h3>What kllm does and what we take from it</h3>
+<div class="grid g2">
+  <div class="ve-card key">
+    <h4>kllm today <span class="tag t-info">MIT · alpha · created 2026-11-28</span></h4>
+    <p>kllm serves one GGUF model on Kaggle T4 x2 and exposes it through an ngrok URL. It supports one platform and one task. It has no training flow and no recipe catalog.</p>
+  </div>
+  <div class="ve-card key">
+    <h4>Ideas we reuse</h4>
+    <ul>
+      <li>A generated notebook carries the job to Kaggle.</li>
+      <li>The Kaggle Python API streams logs (<code>kernels_logs_stream</code>) and reports GPU quota. The public CLI docs do not list these calls.</li>
+      <li>The remote job prints tagged log lines, and the local tool parses them for progress.</li>
+      <li>A private Kaggle dataset carries secrets, because Kaggle Secrets have no CLI support.</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Existing tools and the gap</h3>
+<div class="tbl-wrap"><table>
+<thead><tr><th>Tool</th><th>What it covers</th><th>Free GPU</th><th>Agent support</th><th>What a free-tier student still lacks</th></tr></thead>
+<tbody>
+<tr><td>Google Colab CLI</td><td><code>colab run</code>, <code>exec</code>, <code>download</code>. Official, Apache-2.0, released 2026.</td><td>T4 when available</td><td>Ships a skill</td><td>Colab only. No recipes. No fallback when no GPU is free.</td></tr>
+<tr><td>Kaggle CLI</td><td>Push, status and output for notebooks.</td><td>Yes</td><td>None found</td><td>No log or stop command in the docs. Kaggle only.</td></tr>
+<tr><td><code>hf jobs</code> + huggingface/skills</td><td>Clean job runner and training skills.</td><td>No free compute</td><td>Strong skill pack</td><td>Costs money from the first minute.</td></tr>
+<tr><td>Modal CLI</td><td>Serverless GPU functions.</td><td>Monthly credits</td><td>Official skill</td><td>Needs a card for GPU use. Code must be written for Modal.</td></tr>
+<tr><td>SkyPilot, dstack</td><td>One job spec across many clouds.</td><td>Paid clouds</td><td>Both ship a skill</td><td>No Kaggle or Colab backend.</td></tr>
+<tr><td>Unsloth, Axolotl, LLaMA-Factory</td><td>Fine-tuning libraries with notebooks or YAML recipes.</td><td>Through notebooks</td><td>Varies</td><td>They are recipe sources. They do not launch remote compute.</td></tr>
+</tbody></table></div>
+
+<div class="callout green"><strong>The gap.</strong> The research found no tool that routes one job across the free quotas of Kaggle, Colab and Modal, falls back when a quota is empty, and gives the agent a recipe index sized for a 16 GB T4. gpu-rich fills that gap and wraps the official tools where they exist.</div>
+
+<!-- ================= 3 ================= -->
+<div id="s3" class="sec-head"><span class="num">03</span>Platforms</div>
+<p class="sec-sub">The five v1 backends cover five different shapes of compute. Every later platform fits one of these shapes, so a new adapter is small.</p>
+
+<div class="grid g3">
+  <div class="ve-card">
+    <h4>Kaggle <span class="tag t-free">free</span></h4>
+    <p>Shape: batch notebook.</p>
+    <dl class="kv">
+      <dt>submit</dt><dd><code>kernels_push</code> with accelerator and timeout</dd>
+      <dt>logs</dt><dd><code>kernels_logs_stream</code> (Python API)</dd>
+      <dt>outputs</dt><dd><code>kaggle kernels output</code></dd>
+      <dt>stop</dt><dd>Delete the kernel. The spike confirmed that the GPU session stops at once. Each run gets its own kernel.</dd>
+      <dt>quota</dt><dd>Accelerator quota API. 30 GPU hours per week, confirmed by the spike.</dd>
+      <dt>watch</dt><dd>Secrets have no CLI support.</dd>
+    </dl>
+  </div>
+  <div class="ve-card">
+    <h4>Google Colab <span class="tag t-free">free, not guaranteed</span></h4>
+    <p>Shape: live session runtime.</p>
+    <dl class="kv">
+      <dt>submit</dt><dd><code>colab run --gpu T4 script.py</code> or <code>colab exec -f nb.ipynb</code></dd>
+      <dt>logs</dt><dd>Command output, <code>colab log</code></dd>
+      <dt>outputs</dt><dd>Tar file on the VM, then <code>colab download</code>. Download takes single files only.</dd>
+      <dt>stop</dt><dd><code>colab stop</code></dd>
+      <dt>quota</dt><dd><code>colab usage</code>. Free sessions last at most 12 hours.</dd>
+      <dt>watch</dt><dd>Linux and macOS only. One account per person. <code>colab exec</code> always exits 0, so the bootstrap writes an exit-code file.</dd>
+    </dl>
+  </div>
+  <div class="ve-card">
+    <h4>Modal <span class="tag t-free">$30 credits each month</span></h4>
+    <p>Shape: serverless function.</p>
+    <dl class="kv">
+      <dt>submit</dt><dd>One <code>modal.Sandbox</code> per run, in its own app. No generated wrapper is needed.</dd>
+      <dt>logs</dt><dd>Sandbox log fetch and tail, or <code>modal app logs</code>. Kept for 1 day on the Starter plan.</dd>
+      <dt>outputs</dt><dd>Modal Volume</dd>
+      <dt>stop</dt><dd><code>Sandbox.terminate()</code>, under 1 s</dd>
+      <dt>quota</dt><dd>No API gives the credits left. Only credits used this month are readable.</dd>
+      <dt>watch</dt><dd>GPU use needs a payment method on file.</dd>
+    </dl>
+  </div>
+  <div class="ve-card">
+    <h4>Hugging Face Jobs <span class="tag t-paid">paid</span></h4>
+    <p>Shape: container job.</p>
+    <dl class="kv">
+      <dt>submit</dt><dd><code>hf jobs uv run --flavor t4-small script.py</code></dd>
+      <dt>logs</dt><dd><code>fetch_job_logs</code> (Python API)</dd>
+      <dt>outputs</dt><dd>Push to a Hub repo or bucket</dd>
+      <dt>stop</dt><dd><code>hf jobs cancel</code></dd>
+      <dt>price</dt><dd>T4-small $0.40/h, A10G-small $1.00/h</dd>
+      <dt>watch</dt><dd>Default timeout is 30 minutes. The router uses it only with <code>--allow-paid</code>.</dd>
+    </dl>
+  </div>
+  <div class="ve-card" id="brev-card">
+    <h4>NVIDIA Brev <span class="tag t-paid">paid, prepaid credits</span></h4>
+    <p>Shape: GPU machine reached over SSH.</p>
+    <dl class="kv">
+      <dt>submit</dt><dd><code>brev create NAME -g T4</code>, then <code>brev copy</code> and <code>brev exec</code></dd>
+      <dt>logs</dt><dd>Tail the log file with <code>brev exec</code></dd>
+      <dt>outputs</dt><dd><code>brev copy</code> back to the local folder</dd>
+      <dt>stop</dt><dd><code>brev stop</code>, <code>brev delete</code></dd>
+      <dt>price</dt><dd>L4 about $0.17/h, T4 about $0.40/h, spot is lower. These are page estimates.</dd>
+      <dt>watch</dt><dd>Sign-in is a browser flow. A forgotten instance keeps billing, so the adapter always sets an auto-stop. Brev ships its own agent skill (<code>brev agent-skill</code>).</dd>
+    </dl>
+  </div>
+  <div class="ve-card">
+    <h4>Generic SSH and local <span class="tag t-info">same adapter</span></h4>
+    <p>The Brev adapter splits into two parts: instance lifecycle and SSH execution. The SSH part alone serves a university server, a lab machine, RunPod, Vast.ai and Lambda. A <code>local</code> backend runs the same bundle on the student's own GPU or Mac.</p>
+  </div>
+</div>
+
+<h3>All candidate platforms</h3>
+<div id="candidates">
+<p>A research sweep on 2026-11-29 listed 60 candidates in seven categories. The verdict column says when each one enters the project. Items marked <span class="tag t-info">unconfirmed</span> come from third-party pages and need a check on the official page before we build on them.</p>
+
+<div class="grid g2">
+  <div class="ve-card in">
+    <h4>Best for a student with no budget</h4>
+    <ol>
+      <li>Kaggle: weekly GPU quota and a real API.</li>
+      <li>Google Colab: free T4 when one is available.</li>
+      <li>Local NVIDIA GPU or Apple Silicon with MLX.</li>
+      <li>Modal: monthly credits after a card is added.</li>
+      <li>Saturn Cloud free tier and Lightning AI credits, both shrinking.</li>
+    </ol>
+  </div>
+  <div class="ve-card key">
+    <h4>Best for about $10 per month</h4>
+    <ol>
+      <li>NVIDIA Brev: an L4 costs about $0.17/h on demand and about $0.05/h on spot (estimates from the pricing page).</li>
+      <li>Hugging Face Jobs: T4-small at $0.40/h gives 25 hours.</li>
+      <li>Thunder Compute: A100 80GB at $1.09/h gives 9 hours.</li>
+      <li>Scaleway: L4 at €0.79/h, EU region, good CLI.</li>
+      <li>Salad: very low headline price, reliability unknown.</li>
+    </ol>
+  </div>
+</div>
+
+<details open>
+  <summary>1 · Free GPU notebook services</summary>
+  <div class="inner"><div class="tbl-wrap"><table>
+  <thead><tr><th>Platform</th><th>Free offer</th><th>Headless interface</th><th>Verdict</th></tr></thead>
+  <tbody>
+  <tr><td>Kaggle</td><td>T4 x2, weekly quota</td><td>CLI and Python API</td><td><span class="tag t-free">v1</span></td></tr>
+  <tr><td>Google Colab</td><td>T4 when available, 12 h sessions</td><td>Official CLI and MCP server</td><td><span class="tag t-free">v1</span></td></tr>
+  <tr><td>Lightning AI</td><td>Up to 30 credits to start. A cut was reported in November 2026 <span class="tag t-info">unconfirmed</span></td><td>SDK exists, not yet checked</td><td><span class="tag t-paid">next</span></td></tr>
+  <tr><td>Saturn Cloud</td><td>One T4-class GPU, hours unpublished</td><td>None found</td><td><span class="tag t-info">later</span></td></tr>
+  <tr><td>HF ZeroGPU Spaces</td><td>5 GPU minutes per day, 40 with PRO</td><td>Gradio apps only</td><td><span class="tag t-info">later, demos only</span></td></tr>
+  <tr><td>SageMaker Studio Lab</td><td>AWS docs say it closed to new customers on 2026-07-30</td><td>None</td><td><span class="tag t-risk">skip</span></td></tr>
+  <tr><td>Paperspace Gradient</td><td>Free M4000 GPU in private notebooks</td><td>API not confirmed</td><td><span class="tag t-info">later</span></td></tr>
+  <tr><td>Deepnote, Datalore</td><td>No clear free GPU</td><td>None found</td><td><span class="tag t-risk">skip</span></td></tr>
+  <tr><td>Baidu AI Studio, ModelScope, Alibaba PAI-DSW, OpenBayes</td><td>Free hours claimed <span class="tag t-info">unconfirmed</span>. Accounts may need a China-region phone number.</td><td>None found, or cloud API only</td><td><span class="tag t-info">later, community</span></td></tr>
+  </tbody></table></div></div>
+</details>
+
+<details>
+  <summary>2 · Serverless GPU and job platforms</summary>
+  <div class="inner"><div class="tbl-wrap"><table>
+  <thead><tr><th>Platform</th><th>Offer and price</th><th>Headless interface</th><th>Verdict</th></tr></thead>
+  <tbody>
+  <tr><td>Modal</td><td>$30 credits each month, card needed for GPU</td><td>CLI and SDK</td><td><span class="tag t-free">v1</span></td></tr>
+  <tr><td>Hugging Face Jobs</td><td>Paid. T4-small $0.40/h</td><td>CLI and SDK</td><td><span class="tag t-free">v1</span></td></tr>
+  <tr><td>RunPod Serverless</td><td>Paid per second</td><td>API</td><td><span class="tag t-paid">next</span></td></tr>
+  <tr><td>Replicate</td><td>T4 $0.81/h</td><td>HTTP API, Cog</td><td><span class="tag t-info">later</span></td></tr>
+  <tr><td>Beam</td><td>No free tier. RTX 4090 $0.69/h</td><td>SDK and CLI</td><td><span class="tag t-info">later</span></td></tr>
+  <tr><td>Cerebrium, Baseten, fal, Northflank, Anyscale, Koyeb</td><td>Paid, small or unpublished credits <span class="tag t-info">unconfirmed</span></td><td>CLI or API</td><td><span class="tag t-info">later, on request</span></td></tr>
+  <tr><td>Salad</td><td>Very low consumer-GPU prices <span class="tag t-info">unconfirmed</span></td><td>REST API</td><td><span class="tag t-info">later</span></td></tr>
+  </tbody></table></div></div>
+</details>
+
+<details>
+  <summary>3 · GPU instance clouds and marketplaces</summary>
+  <div class="inner"><div class="tbl-wrap"><table>
+  <thead><tr><th>Platform</th><th>Price signal</th><th>Headless interface</th><th>Verdict</th></tr></thead>
+  <tbody>
+  <tr><td>NVIDIA Brev</td><td>L4 about $0.17/h, T4 about $0.40/h. Prepaid credits, no free credits found.</td><td><code>brev</code> CLI, ships an agent skill</td><td><span class="tag t-free">v1</span></td></tr>
+  <tr><td>RunPod, Vast.ai, Lambda</td><td>Paid, no free tier</td><td>CLI and API</td><td><span class="tag t-paid">next, through the SSH adapter</span></td></tr>
+  <tr><td>Thunder Compute</td><td>A100 80GB $1.09/h, per-minute billing</td><td>CLI</td><td><span class="tag t-paid">next</span></td></tr>
+  <tr><td>Scaleway</td><td>L4 €0.79/h</td><td><code>scw</code> CLI</td><td><span class="tag t-info">later</span></td></tr>
+  <tr><td>Shadeform, Prime Intellect, SF Compute</td><td>Aggregators and compute markets</td><td>CLI or API</td><td><span class="tag t-info">later</span></td></tr>
+  <tr><td>Hyperstack, Nebius, Verda, Jarvis Labs, Vultr, OVHcloud, Akash, io.net</td><td>Paid, mostly H100 and A100 class</td><td>API</td><td><span class="tag t-info">later, on request</span></td></tr>
+  <tr><td>CoreWeave, Crusoe, Hetzner GPU</td><td>Sized for teams and monthly contracts</td><td>API</td><td><span class="tag t-risk">skip</span></td></tr>
+  <tr><td>TensorDock</td><td>Availability reports are poor <span class="tag t-info">unconfirmed</span></td><td>Not verified</td><td><span class="tag t-risk">skip</span></td></tr>
+  </tbody></table></div></div>
+</details>
+
+<details>
+  <summary>4 · Hosted fine-tuning APIs</summary>
+  <div class="inner"><div class="tbl-wrap"><table>
+  <thead><tr><th>Platform</th><th>Offer</th><th>Verdict</th></tr></thead>
+  <tbody>
+  <tr><td>Together AI</td><td>$4 minimum per job, SDK and CLI</td><td><span class="tag t-info">later, different job shape</span></td></tr>
+  <tr><td>Fireworks</td><td>LoRA tuning billed per token <span class="tag t-info">unconfirmed</span></td><td><span class="tag t-info">later</span></td></tr>
+  <tr><td>Vertex AI tuning</td><td>Paid, <code>gcloud</code></td><td><span class="tag t-info">later</span></td></tr>
+  <tr><td>OpenAI fine-tuning, Predibase</td><td>Closed to new users, or absorbed by another company</td><td><span class="tag t-risk">skip</span></td></tr>
+  </tbody></table></div>
+  <p>These services manage the GPU for you and accept a dataset. They do not run arbitrary notebooks, so they stay outside the v1 job model.</p></div>
+</details>
+
+<details>
+  <summary>5 and 6 · Student credits and academic compute</summary>
+  <div class="inner"><div class="tbl-wrap"><table>
+  <thead><tr><th>Program</th><th>Offer</th><th>How gpu-rich uses it</th></tr></thead>
+  <tbody>
+  <tr><td>Azure for Students</td><td>$100, no card at sign-up. GPU access without a card is unclear.</td><td>Docs page that explains the route. No adapter in v1.</td></tr>
+  <tr><td>GitHub Student Developer Pack</td><td>Includes the Azure credit <span class="tag t-info">unconfirmed</span></td><td>Docs page</td></tr>
+  <tr><td>Google Cloud for Education</td><td>Credits given through a teacher</td><td>Docs page</td></tr>
+  <tr><td>Modal academic credits</td><td>Up to $10k for graduate students and labs</td><td>Works with the Modal adapter</td></tr>
+  <tr><td>NSF ACCESS, NAIRR pilot</td><td>Free allocations for US researchers and students</td><td>Slurm over SSH, a later adapter</td></tr>
+  <tr><td>Google TPU Research Cloud</td><td>Free TPUs by invitation</td><td>Later</td></tr>
+  <tr><td>EuroHPC</td><td>No student route found</td><td>Skip</td></tr>
+  </tbody></table></div>
+  <p><code>gpu-rich doctor</code> can print these programs as hints when a student has no usable backend.</p></div>
+</details>
+
+<details>
+  <summary>7 · Local and self-managed machines</summary>
+  <div class="inner"><div class="tbl-wrap"><table>
+  <thead><tr><th>Target</th><th>Interface</th><th>Verdict</th></tr></thead>
+  <tbody>
+  <tr><td>Local NVIDIA GPU</td><td>Direct process</td><td><span class="tag t-free">v1, the <code>local</code> backend</span></td></tr>
+  <tr><td>Any machine with SSH</td><td><code>ssh</code></td><td><span class="tag t-free">v1, shared with Brev</span></td></tr>
+  <tr><td>Apple Silicon with MLX</td><td><code>mlx_lm</code> CLI</td><td><span class="tag t-paid">next</span></td></tr>
+  <tr><td>University Slurm cluster</td><td><code>sbatch</code> over SSH</td><td><span class="tag t-paid">next</span></td></tr>
+  </tbody></table></div></div>
+</details>
+
+<div class="callout red"><strong>Do not spend time on these.</strong> SageMaker Studio Lab (closed to new customers), Oracle Always Free (it never had a GPU), OpenAI fine-tuning (closed to new users), Predibase (absorbed), TensorDock (availability reports are poor), Koyeb (sign-ups reportedly restricted), and the site hyperstack.my, which impersonates Hyperstack.</div>
+</div>
+
+<!-- ================= 4 ================= -->
+<div id="s4" class="sec-head"><span class="num">04</span>Proposed design</div>
+<p class="sec-sub">A plain CLI is the product. The agent learns it from a skill file. Each platform sits behind one adapter with the same eight methods.</p>
+
+<section class="diagram-shell">
+  <p class="diagram-shell__hint">Architecture. Ctrl/Cmd + wheel to zoom. Drag to pan. Double-click to fit.</p>
+  <div class="mermaid-wrap">
+    <div class="zoom-controls">
+      <button type="button" data-action="zoom-in" title="Zoom in">+</button>
+      <button type="button" data-action="zoom-out" title="Zoom out">&minus;</button>
+      <button type="button" data-action="zoom-fit" title="Fit">&#8634;</button>
+      <button type="button" data-action="zoom-one" title="1:1">1:1</button>
+      <button type="button" data-action="zoom-expand" title="Open full size">&#x26F6;</button>
+      <span class="zoom-label">Loading...</span>
+    </div>
+    <div class="mermaid-viewport"><div class="mermaid mermaid-canvas"></div></div>
+  </div>
+  <script type="text/plain" class="diagram-source">
+flowchart TD
+  U["Student"] --> A["AI coding agent<br/>Claude Code, Codex, Gemini CLI, Qwen Code"]
+  A -->|"loads"| S["Skill pack<br/>SKILL.md"]
+  A -->|"commands with --json"| C["gpu-rich CLI"]
+  U -->|"can type the same commands"| C
+  C --> CAT["Catalog<br/>local SQLite search index"]
+  C --> JOB["Job builder<br/>job spec and bundle"]
+  C --> ST["Run store<br/>run id, state, cost, outputs"]
+  JOB --> R["Router<br/>capability, live quota, price"]
+  R --> AD["Backend adapters<br/>one interface, eight methods"]
+  AD --> P["Kaggle, Colab, Modal<br/>HF Jobs, Brev, SSH, local"]
+  P -->|"logs and outputs"| ST
+  SRC["Public notebook repos"] -.-> IDX["Weekly crawler<br/>GitHub Action"]
+  IDX -.->|"publishes"| CAT
+  </script>
+</section>
+
+<h3>Four building blocks</h3>
+<div class="grid g2">
+  <div class="ve-card key">
+    <h4>1. Job spec</h4>
+    <p>A job is a source, a hardware need, dependencies, secrets and output paths. For scripts the spec lives in the PEP 723 header that <code>uv</code> and <code>hf jobs uv run</code> already read. For notebooks the spec comes from the catalog entry or from flags.</p>
+  </div>
+  <div class="ve-card key">
+    <h4>2. Bundle and bootstrap</h4>
+    <p>The tool packs the source with one small bootstrap script. The bootstrap runs on the remote machine. It installs dependencies with <code>uv</code>, runs the script or executes the notebook with papermill, prints tagged progress lines, and writes <code>result.json</code>. Every adapter ships the same bundle.</p>
+  </div>
+  <div class="ve-card key">
+    <h4>3. Adapter</h4>
+    <p>An adapter turns the bundle into the platform's native form: a generated notebook for Kaggle, a Colab session with a background process, a Modal Sandbox, a <code>uv</code> job for Hugging Face, an SSH session for Brev. Adapters hold all platform knowledge.</p>
+  </div>
+  <div class="ve-card key">
+    <h4>4. Router</h4>
+    <p>The router drops backends that cannot meet the VRAM and time need. It reads live quota. It ranks free backends first and then the cheapest paid one. A paid backend runs only when the user passes <code>--allow-paid</code> or sets a budget.</p>
+  </div>
+</div>
+
+<section class="diagram-shell">
+  <p class="diagram-shell__hint">One run from search to results. The agent polls with bounded waits, so a long job never blocks its session.</p>
+  <div class="mermaid-wrap">
+    <div class="zoom-controls">
+      <button type="button" data-action="zoom-in" title="Zoom in">+</button>
+      <button type="button" data-action="zoom-out" title="Zoom out">&minus;</button>
+      <button type="button" data-action="zoom-fit" title="Fit">&#8634;</button>
+      <button type="button" data-action="zoom-one" title="1:1">1:1</button>
+      <button type="button" data-action="zoom-expand" title="Open full size">&#x26F6;</button>
+      <span class="zoom-label">Loading...</span>
+    </div>
+    <div class="mermaid-viewport"><div class="mermaid mermaid-canvas"></div></div>
+  </div>
+  <script type="text/plain" class="diagram-source">
+sequenceDiagram
+  participant AG as Agent
+  participant CLI as gpu-rich
+  participant BE as Adapter
+  participant PL as Platform
+  AG->>CLI: search "whisper"
+  CLI-->>AG: recipe ids, GPU need
+  AG->>CLI: plan RECIPE
+  CLI->>BE: quota()
+  BE->>PL: read quota
+  PL-->>BE: 21 hours left
+  Note over CLI: Router picks Kaggle, free
+  CLI-->>AG: plan, cost 0
+  AG->>CLI: run RECIPE --detach
+  CLI->>BE: submit(bundle)
+  BE->>PL: push job
+  CLI-->>AG: run id
+  loop until the run ends
+    AG->>CLI: wait RUN --timeout 300
+    CLI->>BE: status, new logs
+    CLI-->>AG: state, metrics, hint
+  end
+  AG->>CLI: pull RUN
+  CLI->>BE: download outputs
+  CLI-->>AG: paths, result.json
+  </script>
+</section>
+
+<h3>Catalog pipeline</h3>
+<p>The catalog is a build product. A weekly job crawls the source repositories, extracts metadata from each notebook, and publishes one file. The CLI downloads that file and searches it locally with SQLite full-text search. The search works offline and needs no server.</p>
+
+<section class="diagram-shell">
+  <p class="diagram-shell__hint">Catalog build. The notebook itself is fetched from its upstream URL only when a user runs it.</p>
+  <div class="mermaid-wrap" style="min-height:240px">
+    <div class="zoom-controls">
+      <button type="button" data-action="zoom-in" title="Zoom in">+</button>
+      <button type="button" data-action="zoom-out" title="Zoom out">&minus;</button>
+      <button type="button" data-action="zoom-fit" title="Fit">&#8634;</button>
+      <button type="button" data-action="zoom-one" title="1:1">1:1</button>
+      <button type="button" data-action="zoom-expand" title="Open full size">&#x26F6;</button>
+      <span class="zoom-label">Loading...</span>
+    </div>
+    <div class="mermaid-viewport"><div class="mermaid mermaid-canvas"></div></div>
+  </div>
+  <script type="text/plain" class="diagram-source">
+flowchart LR
+  A["sources.yaml<br/>repo, licence, mode"] --> B["Crawl<br/>list notebooks and recipes"]
+  B --> C["Extract<br/>title, task, deps, models, GPU hints"]
+  C --> D["Score<br/>how portable is it"]
+  D --> E["Build<br/>catalog.sqlite"]
+  E --> F["Publish<br/>GitHub release"]
+  F --> G["CLI cache<br/>search offline"]
+  H["Run reports<br/>opt-in"] --> E
+  </script>
+</section>
+
+<div class="tbl-wrap"><table>
+<caption>First sources. Counts are raw files on the default branch, checked 2026-11-29.</caption>
+<thead><tr><th>Source</th><th>Size</th><th>Topics</th><th>Licence</th></tr></thead>
+<tbody>
+<tr><td>huggingface/notebooks</td><td>1,525 notebooks</td><td>Transformers, diffusers, many tasks</td><td>Apache-2.0</td></tr>
+<tr><td>unslothai/notebooks</td><td>610 notebooks</td><td>LLM, vision and TTS fine-tuning</td><td>LGPL-3.0</td></tr>
+<tr><td>keras-team/keras-io</td><td>265 notebooks</td><td>Vision, NLP, classic deep learning</td><td>Apache-2.0</td></tr>
+<tr><td>NielsRogge/Transformers-Tutorials</td><td>153 notebooks</td><td>Vision and multimodal</td><td>MIT</td></tr>
+<tr><td>huggingface/cookbook</td><td>139 notebooks</td><td>LLM, RAG, agents</td><td>Apache-2.0</td></tr>
+<tr><td>roboflow/notebooks</td><td>98 notebooks</td><td>Detection, segmentation</td><td>None stated</td></tr>
+<tr><td>rasbt/LLMs-from-scratch</td><td>69 notebooks</td><td>Build an LLM step by step</td><td>Apache-2.0</td></tr>
+<tr><td>meta-llama/llama-cookbook</td><td>69 notebooks</td><td>Llama fine-tuning and inference</td><td>MIT</td></tr>
+<tr><td>axolotl, LLaMA-Factory</td><td>357 and 120 YAML recipes</td><td>Fine-tuning configs</td><td>Apache-2.0</td></tr>
+<tr><td>diffusers examples, pytorch/tutorials, cleanrl</td><td>Scripts</td><td>LoRA training, PyTorch basics, RL</td><td>Apache-2.0, BSD-3, MIT</td></tr>
+</tbody></table></div>
+
+<div class="callout"><strong>Licence rule.</strong> The catalog stores a link and metadata for every entry and shows the licence. That is safe for repositories with no licence (Roboflow, the Qwen cookbook), for copyleft code (Unsloth, Ultralytics, fastbook), and for permissive ones. The research found no standard metadata for a notebook's GPU need, so the crawler infers it and real runs correct it.</div>
+
+<h3>Testing along the way</h3>
+<p>Every run writes a small report: recipe id, backend, GPU, result, duration and error class. The command <code>gpu-rich report</code> shares that report when the user agrees. The weekly build merges shared reports, so each catalog entry shows where it last worked. Most indexed notebooks will need small fixes before they run headless. The agent makes those fixes, and that is where an agent adds the most value.</p>
+
+<h3>Agent layer</h3>
+<div class="grid g3">
+  <div class="ve-card"><h4>Skill pack</h4><p>One <code>SKILL.md</code> in the open Agent Skills format teaches the loop: doctor, search, plan, run, wait, pull, fix. <code>gpu-rich skills install</code> copies it into the agent's skill folder.</p></div>
+  <div class="ve-card"><h4>Machine output</h4><p>Every command accepts <code>--json</code>. Exit codes separate a failed run, an auth problem and an empty quota. Few existing tools offer this.</p></div>
+  <div class="ve-card"><h4>Error hints</h4><p>The tool classifies a failed run as out of memory, missing dependency, quota, timeout or platform error. The JSON carries a short hint, for example a smaller batch size or another backend.</p></div>
+</div>
+
+<!-- ================= 5 ================= -->
+<div id="s5" class="sec-head"><span class="num">05</span>Build sequence</div>
+<p class="sec-sub">Estimates are working days of agent-led building with you reviewing. They hold only if the phase 0 spikes pass. Phases 2 and 3 can run in parallel.</p>
+
+<div class="phases">
+  <div class="phase">
+    <h4>Phase 0 · Spikes <span class="when">about 1 day · needs your sign-ins, about 20 minutes</span></h4>
+    <ul>
+      <li>Kaggle: push a script with a GPU, stream logs, download output, cancel, read quota.</li>
+      <li>Colab: <code>colab run --gpu T4</code> on a free account. Record what happens when no T4 is free.</li>
+      <li>Modal: generated wrapper, detached run, logs, Volume download.</li>
+      <li>HF Jobs: <code>hf jobs uv run</code>, logs, outputs pushed to the Hub.</li>
+      <li>Brev: create an instance, run over SSH, stop it, read the cost.</li>
+      <li>Catalog: crawl three repositories and check the search quality on ten real questions.</li>
+    </ul>
+    <div class="done"><b>Done when:</b> each spike has a short script that works and a note of every surprise.</div>
+  </div>
+  <div class="phase">
+    <h4>Phase 1 · Core and Kaggle <span class="when">about 2 days · depends on phase 0</span></h4>
+    <ul>
+      <li>Job spec, bundle, bootstrap runner, run store, adapter interface.</li>
+      <li>Kaggle adapter and the commands <code>doctor</code>, <code>run</code>, <code>status</code>, <code>logs</code>, <code>wait</code>, <code>pull</code>, <code>cancel</code>.</li>
+      <li><code>--json</code> output, exit codes, first version of <code>SKILL.md</code>.</li>
+    </ul>
+    <div class="done"><b>Done when:</b> an agent fine-tunes a small model on a Kaggle T4 from a clean folder and the adapter files land locally.</div>
+  </div>
+  <div class="phase">
+    <h4>Phase 2 · Four more backends and the router <span class="when">about 3 days · depends on phase 1</span></h4>
+    <ul>
+      <li>Colab, Modal, HF Jobs, Brev with the shared SSH part, and <code>local</code>.</li>
+      <li>Router with live quota, <code>plan</code>, <code>backends</code>, <code>--allow-paid</code> and a budget cap.</li>
+      <li>Secret handling per backend.</li>
+    </ul>
+    <div class="done"><b>Done when:</b> the same script runs on all five backends without edits, and the router falls back when Kaggle quota is empty.</div>
+  </div>
+  <div class="phase">
+    <h4>Phase 3 · Catalog <span class="when">2 to 3 days · depends on phase 1 · parallel with phase 2</span></h4>
+    <ul>
+      <li>Crawler, metadata extraction, portability score, SQLite build, weekly GitHub Action.</li>
+      <li>One LLM pass per notebook family at build time. It writes the main task, the main model, a trains flag and a summary.</li>
+      <li>Entries group their copies in a <code>variants</code> list.</li>
+      <li><code>search</code>, <code>show</code>, <code>fetch</code>, and <code>run</code> by catalog id.</li>
+      <li>Run reports and the merge of shared reports.</li>
+    </ul>
+    <div class="done"><b>Done when:</b> the index holds about 1,500 entries after copies are removed, and eight of ten fresh test questions return a fitting recipe at rank 1.</div>
+  </div>
+  <div class="phase">
+    <h4>Phase 4 · Agent experience <span class="when">1 to 2 days · depends on phases 2 and 3</span></h4>
+    <ul>
+      <li>Full skill pack with reference files for each backend and for common failures.</li>
+      <li>Error classification and hints.</li>
+      <li>End-to-end sessions with Claude Code and one other agent.</li>
+    </ul>
+    <div class="done"><b>Done when:</b> an agent recovers from an out-of-memory failure without help.</div>
+  </div>
+  <div class="phase">
+    <h4>Phase 5 · Public release <span class="when">1 to 2 days</span></h4>
+    <ul>
+      <li>README, demo recording, PyPI package, guide for adding a backend.</li>
+      <li>A list of ten starter recipes that passed on a free backend.</li>
+    </ul>
+    <div class="done"><b>Done when:</b> a new user goes from install to a finished run in under ten minutes.</div>
+  </div>
+</div>
+
+<!-- ================= 6 ================= -->
+<div id="s6" class="sec-head"><span class="num">06</span>File map</div>
+<p class="sec-sub">Everything is new. The stack is Python 3.11+, <code>uv</code>, Typer, Rich, Pydantic and the standard-library SQLite. The README says that a Rust rewrite follows when the tool is stable, so the adapter interface and the JSON contracts stay language-neutral.</p>
+
+<details open>
+  <summary>Repository layout</summary>
+  <div class="inner">
+<pre><code>gpu-rich/
+├── pyproject.toml              package, extras per backend: [kaggle] [modal] [hf]
+├── README.md · LICENSE
+├── src/gpu_rich/
+│   ├── cli.py                  Typer app, all commands
+│   ├── models.py               JobSpec, Run, Offer, Quota (Pydantic)
+│   ├── jobspec.py              reads PEP 723 header, notebook metadata, flags
+│   ├── bundle.py               packs source + bootstrap into one archive
+│   ├── bootstrap/runner.py     runs on the remote machine
+│   ├── router.py               picks a backend
+│   ├── store.py                SQLite run store under ~/.gpu-rich
+│   ├── secrets.py              OS keychain access
+│   ├── output.py               human view and --json view, exit codes
+│   ├── errors.py               failure classes and hints
+│   ├── backends/
+│   │   ├── base.py             the Backend protocol
+│   │   ├── kaggle.py · colab.py · modal.py · hf_jobs.py
+│   │   ├── brev.py · ssh.py · local.py
+│   └── catalog/
+│       ├── index.py            local full-text search
+│       ├── fetch.py            downloads an entry from its upstream URL
+│       └── report.py           run reports
+├── catalog-build/              runs in CI, never ships in the package
+│   ├── sources.yaml            repo, licence, link-only flag
+│   ├── crawl.py · extract.py · build.py
+├── skills/gpu-rich/
+│   ├── SKILL.md
+│   └── references/             one file per backend, one for failures
+├── tests/
+│   ├── unit/ · contract/ · catalog/
+│   └── live/                   real platforms, off by default
+├── spikes/                     phase 0 experiments, kept for reference
+├── docs/plan.html
+└── .github/workflows/ci.yml · catalog.yml</code></pre>
+  </div>
+</details>
+
+<!-- ================= 7 ================= -->
+<div id="s7" class="sec-head"><span class="num">07</span>Interfaces and contracts</div>
+<p class="sec-sub">These contracts are the stable surface. Agents and contributors depend on them.</p>
+
+<h3>Commands</h3>
+<div class="tbl-wrap"><table>
+<thead><tr><th>Command</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td><code>gpu-rich doctor</code></td><td>Checks sign-in and quota for every backend and tells the user how to fix each problem.</td></tr>
+<tr><td><code>gpu-rich backends</code></td><td>Lists backends with GPU types, price and quota left.</td></tr>
+<tr><td><code>gpu-rich search QUERY</code></td><td>Searches the catalog. Filters: <code>--task</code>, <code>--framework</code>, <code>--max-vram</code>, <code>--source</code>.</td></tr>
+<tr><td><code>gpu-rich show ID</code></td><td>Prints one entry: link, licence, needs, where it last worked.</td></tr>
+<tr><td><code>gpu-rich fetch ID</code></td><td>Downloads the notebook or script from its upstream URL for local edits.</td></tr>
+<tr><td><code>gpu-rich plan TARGET</code></td><td>Dry run. Shows the chosen backend, the reason and the cost.</td></tr>
+<tr><td><code>gpu-rich run TARGET</code></td><td>Runs a file or a catalog id. Flags: <code>--backend</code>, <code>--gpu</code>, <code>--hours</code>, <code>--detach</code>, <code>--allow-paid</code>, <code>--secret</code>.</td></tr>
+<tr><td><code>gpu-rich status [RUN]</code></td><td>State of one run or of all recent runs.</td></tr>
+<tr><td><code>gpu-rich logs RUN</code></td><td>Log lines. Flags: <code>-f</code>, <code>--tail</code>.</td></tr>
+<tr><td><code>gpu-rich wait RUN</code></td><td>Blocks until the run ends or <code>--timeout</code> passes, then prints state and the last lines.</td></tr>
+<tr><td><code>gpu-rich pull RUN</code></td><td>Downloads outputs, <code>result.json</code> and the executed notebook.</td></tr>
+<tr><td><code>gpu-rich cancel RUN</code></td><td>Stops the run and frees the remote machine.</td></tr>
+<tr><td><code>gpu-rich report RUN</code></td><td>Shares the test result of a catalog run after the user agrees.</td></tr>
+<tr><td><code>gpu-rich skills install</code></td><td>Copies the skill pack into the agent's skill folder.</td></tr>
+</tbody></table></div>
+<p>Global flags: <code>--json</code>, <code>--yes</code>, <code>--quiet</code>. Exit codes: <code>0</code> success, <code>1</code> run failed, <code>2</code> wrong usage, <code>3</code> sign-in problem, <code>4</code> quota empty, <code>5</code> platform error.</p>
+
+<details>
+  <summary>Job spec in a script header (PEP 723)</summary>
+  <div class="inner">
+<pre><code># /// script
+# requires-python = ">=3.11"
+# dependencies = ["unsloth", "datasets", "trackio"]
+#
+# [tool.gpu-rich]
+# min_vram_gb = 15
+# max_hours = 2
+# outputs = ["outputs/"]
+# secrets = ["HF_TOKEN"]
+# ///</code></pre>
+    <p>The same file runs with plain <code>uv run</code> and with <code>hf jobs uv run</code>. Tools that do not know the <code>[tool.gpu-rich]</code> table ignore it.</p>
+  </div>
+</details>
+
+<details>
+  <summary>Backend protocol</summary>
+  <div class="inner">
+<pre><code>class Backend(Protocol):
+    name: str
+    def doctor(self) -> AuthState: ...
+    def offers(self) -> list[Offer]: ...          # gpu, vram_gb, max_hours, usd_per_hour
+    def quota(self) -> Quota | None: ...          # hours or credits left
+    def submit(self, bundle: Bundle, spec: JobSpec) -> RemoteRef: ...
+    def status(self, ref: RemoteRef) -> RunState: ...
+    def logs(self, ref: RemoteRef, follow: bool) -> Iterator[str]: ...
+    def pull(self, ref: RemoteRef, dest: Path) -> list[Path]: ...
+    def cancel(self, ref: RemoteRef) -> None: ...
+
+# RunState: queued | running | succeeded | failed | cancelled | timed_out</code></pre>
+  </div>
+</details>
+
+<details>
+  <summary>Run record returned by <code>--json</code></summary>
+  <div class="inner">
+<pre><code>{
+  "run_id": "r-7f3a",
+  "target": "hf-notebooks/audio/fine_tune_whisper",
+  "backend": "kaggle",
+  "gpu": "T4 x2",
+  "state": "failed",
+  "started_at": "2026-12-03T10:12:00Z",
+  "duration_s": 912,
+  "cost_usd": 0.0,
+  "error": {
+    "class": "out_of_memory",
+    "hint": "Lower per_device_train_batch_size or run on a GPU with 24 GB."
+  },
+  "last_lines": ["torch.OutOfMemoryError: CUDA out of memory ..."],
+  "outputs_dir": null
+}</code></pre>
+  </div>
+</details>
+
+<details>
+  <summary>Catalog entry</summary>
+  <div class="inner">
+<pre><code>{
+  "id": "hf-notebooks/audio/fine_tune_whisper",
+  "title": "Fine-tune Whisper for multilingual ASR",
+  "source_repo": "huggingface/notebooks",
+  "url": "https://github.com/huggingface/notebooks/blob/main/...",
+  "licence": "Apache-2.0",
+  "kind": "notebook",
+  "tasks": ["speech-recognition", "fine-tuning"],
+  "frameworks": ["transformers"],
+  "models": ["openai/whisper-small"],
+  "dependencies": ["transformers", "datasets", "evaluate", "jiwer"],
+  "min_vram_gb": 11,
+  "vram_source": "observed",
+  "trains": true,
+  "variants": ["kaggle", "colab"],
+  "portability": 0.7,
+  "last_commit": "2026-10-02",
+  "tested": [
+    {"backend": "kaggle", "gpu": "T4 x2", "date": "2026-12-03", "result": "passed"}
+  ]
+}</code></pre>
+  </div>
+</details>
+
+<!-- ================= 8 ================= -->
+<div id="s8" class="sec-head"><span class="num">08</span>Risks and decisions</div>
+
+<div class="tbl-wrap"><table>
+<thead><tr><th>Risk</th><th>Area</th><th>Level</th><th>Answer</th></tr></thead>
+<tbody>
+<tr><td>Platform terms</td><td>Release</td><td><span class="tag t-risk">high</span></td><td>The tool uses official CLIs and APIs only. It supports one account per platform. It ships no tunnel, no keep-alive and no serving. The README states these rules.</td></tr>
+<tr><td>Free quota is unreliable</td><td>UX</td><td><span class="tag t-risk">high</span></td><td>Colab gives a free GPU only when one is available. The router falls back to the next backend and says why.</td></tr>
+<tr><td>Indexed notebooks do not run headless</td><td>Correctness</td><td><span class="tag t-risk">high</span></td><td>Many notebooks use Drive mounts, widgets and Colab-only imports. A portability score ranks search results. The skill teaches the agent the usual fixes. Run reports record what passed.</td></tr>
+<tr><td>Surprise cost</td><td>Safety</td><td><span class="tag t-risk">high</span></td><td>Paid backends need <code>--allow-paid</code>. Every run has a time limit. <code>plan</code> shows the cost before the run. Brev instances always get an auto-stop.</td></tr>
+<tr><td>Secret leak</td><td>Security</td><td><span class="tag t-paid">medium</span></td><td>Tokens stay in the OS keychain. The tool never writes a token into pushed source. Kaggle receives secrets through a private dataset. Log output is redacted.</td></tr>
+<tr><td>API drift</td><td>Maintenance</td><td><span class="tag t-paid">medium</span></td><td>The Colab CLI is seven months old. The Kaggle log call is missing from the CLI docs. Each adapter is isolated, and a weekly live smoke test catches breaks.</td></tr>
+<tr><td>Windows users</td><td>Reach</td><td><span class="tag t-paid">medium</span></td><td>The Colab CLI does not support Windows. The Colab backend reports this in <code>doctor</code> and suggests WSL. The other backends work on Windows.</td></tr>
+<tr><td>Catalog licences</td><td>Legal</td><td><span class="tag t-paid">medium</span></td><td>The catalog holds links and metadata. The licence of public Kaggle notebooks is unconfirmed, so Kaggle notebooks stay out of the index until that is checked.</td></tr>
+<tr><td>Project name</td><td>Release</td><td><span class="tag t-paid">medium</span></td><td>The name is decided: gpu-rich. The PyPI and GitHub names are not checked yet. Check them before the first release.</td></tr>
+<tr><td>Scope growth</td><td>Delivery</td><td><span class="tag t-paid">medium</span></td><td>Dozens of platforms are possible. v1 ships five. A new backend is a contribution that follows the adapter guide.</td></tr>
+</tbody></table></div>
+
+<h3>Decisions already made</h3>
+<div class="tbl-wrap"><table>
+<thead><tr><th>Decision</th><th>Choice</th><th>Reason</th></tr></thead>
+<tbody>
+<tr><td>Agent interface</td><td>CLI with <code>--json</code> plus a skill pack</td><td>SkyPilot, dstack, Modal and the Colab CLI all ship skills. A skill works in every major coding agent. An MCP server can follow if a live tool needs it.</td></tr>
+<tr><td>Language</td><td>Python now, Rust later</td><td>The Kaggle, Modal and Hugging Face SDKs are Python, and students already have it. A Rust rewrite follows when the tool is stable. The README says so.</td></tr>
+<tr><td>Job format</td><td>PEP 723 script header</td><td>It is an existing standard, and Hugging Face Jobs already reads it.</td></tr>
+<tr><td>Colab access</td><td>Wrap the official Colab CLI</td><td>It is maintained by Google and has <code>colab run</code>. We write no private API client.</td></tr>
+<tr><td>Catalog storage</td><td>One SQLite file with full-text search</td><td>It works offline and needs no server or vector database.</td></tr>
+<tr><td>Catalog content</td><td>Index only</td><td>Your choice. It also removes the licence problem.</td></tr>
+<tr><td>Serving</td><td>Left out of v1</td><td>Your choice of v1 job. Serving from a free notebook is the part with the most terms risk.</td></tr>
+</tbody></table></div>
+
+<!-- ================= 9 ================= -->
+<div id="s9" class="sec-head"><span class="num">09</span>Test plan</div>
+
+<div class="tbl-wrap"><table>
+<thead><tr><th>Layer</th><th>What it checks</th><th>Where</th><th>Runs</th></tr></thead>
+<tbody>
+<tr><td>Unit</td><td>Job spec parsing, router ranking, bundle content, run store, JSON shape, exit codes, log redaction.</td><td><code>tests/unit/</code></td><td>Every commit</td></tr>
+<tr><td>Contract</td><td>Every adapter passes one shared suite against a fake platform: submit, status changes, log order, pull, cancel twice, expired sign-in.</td><td><code>tests/contract/</code></td><td>Every commit</td></tr>
+<tr><td>Bootstrap</td><td>The runner executes a script and a notebook in a clean container and writes a correct <code>result.json</code> on success, failure and timeout.</td><td><code>tests/unit/test_runner.py</code></td><td>Every commit</td></tr>
+<tr><td>Catalog</td><td>Extraction on fixture notebooks: pip cells, GPU hints, Colab-only imports, missing licence. Search returns expected ids for ten fixed questions.</td><td><code>tests/catalog/</code></td><td>Every commit</td></tr>
+<tr><td>Live smoke</td><td>A two-minute job on each real backend: <code>nvidia-smi</code>, one training step, one output file.</td><td><code>tests/live/</code></td><td>Weekly and before a release, with <code>GPU_RICH_LIVE=1</code></td></tr>
+<tr><td>Agent end-to-end</td><td>An agent with only the skill pack completes search, run, a forced out-of-memory failure, a fix and a pull.</td><td>Manual script in <code>docs/</code></td><td>Before a release</td></tr>
+</tbody></table></div>
+
+<div class="callout"><strong>Isolation rule.</strong> Every test sets <code>GPU_RICH_HOME</code> to a temporary folder. No test reads the real run store or the real keychain. Live tests use a throwaway project name and delete their remote resources at the end.</div>
+
+<p>Edge cases with a named test: quota runs out during a run, a session is preempted, a notebook asks for input, output is larger than the platform limit, the network drops during <code>logs -f</code>, two runs start at once on a platform that allows one.</p>
+
+<!-- ================= 10 ================= -->
+<div id="s10" class="sec-head"><span class="num">10</span>Acceptance checklist for v1</div>
+<ul class="check">
+  <li><code>uv tool install gpu-rich</code> works on macOS and Linux, and on Windows for every backend except Colab.</li>
+  <li><code>gpu-rich doctor</code> reports the state of all five backends and gives a fix for each problem.</li>
+  <li>One unedited script with a PEP 723 header runs on Kaggle, Colab, Modal, HF Jobs and Brev.</li>
+  <li>One unedited notebook runs on Kaggle and Colab and comes back as an executed notebook.</li>
+  <li>With Kaggle quota at zero, <code>run</code> picks Colab or Modal and prints the reason.</li>
+  <li>No paid backend starts without <code>--allow-paid</code> or a budget.</li>
+  <li><code>cancel</code> leaves no running remote resource on any backend.</li>
+  <li><code>search</code> answers in under one second offline, and eight of ten fresh test questions get a fitting recipe at rank 1.</li>
+  <li>Every command prints valid JSON with <code>--json</code>, and the exit codes match the table.</li>
+  <li>Claude Code, with only the skill pack, takes a student request from search to pulled results.</li>
+  <li>No token appears in pushed source, logs or the run store.</li>
+</ul>
+
+<!-- ================= 11 ================= -->
+<div id="s11" class="sec-head"><span class="num">11</span>Your next steps</div>
+<p class="sec-sub">Phase 0 needs accounts that only you can open. Three decisions are yours.</p>
+
+<div class="grid g2">
+  <div class="ve-card key">
+    <h4>Accounts for the spikes</h4>
+    <ul>
+      <li>Kaggle: an API token and a phone-verified account for GPU use.</li>
+      <li>Google: one account for the Colab CLI sign-in.</li>
+      <li>Modal: an account. GPU use needs a card on file.</li>
+      <li>Hugging Face: a token and a few dollars of credit for Jobs.</li>
+      <li>NVIDIA Brev: an account.</li>
+    </ul>
+    <p style="margin-top:8px">You sign in yourself in your terminal. I never see or type the passwords.</p>
+  </div>
+  <div class="ve-card key">
+    <h4>Decisions for you</h4>
+    <ul>
+      <li><b>Name: decided.</b> The project is <code>gpu-rich</code>. The local folder still has the old name.</li>
+      <li><b>kllm author: decided.</b> No invitation.</li>
+      <li><b>Licence: open.</b> I recommend Apache-2.0. It matches most of the tools we wrap.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="callout green"><strong>First action.</strong> Create the Kaggle API token and run <code>uv tool install google-colab-cli</code>. Those two unlock the two free backends, and phase 0 can start.</div>
+
+<!-- ================= 12 ================= -->
+<div id="s12" class="sec-head"><span class="num">12</span>Phase 0 results</div>
+<p class="sec-sub">Real runs on real accounts, 2026-11-29. Scripts and raw findings are in <code>spikes/</code>.</p>
+
+<div class="tbl-wrap"><table>
+<thead><tr><th>Spike</th><th>Verdict</th><th>What the run showed</th></tr></thead>
+<tbody>
+<tr><td>Kaggle</td><td><span class="tag t-free">pass</span></td><td>30 GPU hours per week confirmed. Push takes 1.5 s. Logs stream live. Outputs download. Queue time was 8 s twice and more than 10 minutes once. The spikes used 5 min 19 s of quota.</td></tr>
+<tr><td>Colab</td><td><span class="tag t-free">pass, with traps</span></td><td>A T4 is ready in 4 to 6 s, once in 96 s. Logs stream live. Notebooks come back executed. A detached job ran with no local process. About 0.12 compute units used. The test account has paid units, so free-tier GPU availability is still untested.</td></tr>
+<tr><td>Catalog</td><td><span class="tag t-paid">partial</span></td><td>Crawl, extract and build take under 20 s for 3 repos. Search answers in 2.6 ms. 2,288 notebooks shrink to 695 entries after copies are removed. On 8 fresh questions, 52% of top-5 results fit.</td></tr>
+<tr><td>Modal</td><td><span class="tag t-free">pass</span></td><td>A Modal Sandbox runs a plain script on a T4 with no wrapper app. The run id returns in 1.5 s, the T4 starts in 3 to 5 s, and cancel takes under 1 s. Logs, exit code and partial outputs all come back. Three GPU runs cost $0.024.</td></tr>
+<tr><td>HF Jobs</td><td><span class="tag t-info">not run</span></td><td>Your choice. The adapter is built from the documentation and stays marked untested.</td></tr>
+<tr><td>Brev</td><td><span class="tag t-info">skipped</span></td><td>The CLI is not installed yet.</td></tr>
+</tbody></table></div>
+
+<h3>Design changes that come from the spikes</h3>
+<div class="grid g2">
+  <div class="ve-card key">
+    <h4>Kaggle adapter</h4>
+    <ul>
+      <li>Each run gets its own kernel. <code>cancel</code> deletes that kernel, and the GPU session stops at once.</li>
+      <li>The official cancel call needs a session id that Kaggle does not expose. A replacement push leaves the old session running.</li>
+      <li>The adapter saves logs and outputs before it deletes a kernel.</li>
+      <li>A queue timeout, 5 minutes by default, sends the job to the next backend.</li>
+      <li>The adapter pushes notebooks. A save-without-run push fails on script kernels.</li>
+      <li>The log ends with about ten lines of conversion noise. The adapter removes them.</li>
+      <li>Kaggle CLI 2.2.5 needs the <code>six</code> package and does not declare it.</li>
+    </ul>
+  </div>
+  <div class="ve-card key">
+    <h4>Colab adapter</h4>
+    <ul>
+      <li>The adapter starts a session, launches the bootstrap as a background process, and polls marker files. This gives a real <code>--detach</code>.</li>
+      <li><code>colab exec</code> always exits 0. The bootstrap writes the exit code to a file.</li>
+      <li>The default 30 s silence limit kills quiet jobs. The adapter sets <code>--timeout 0</code>.</li>
+      <li><code>--env</code> stores secret values in a local history file in clear text. The adapter uploads secrets as a file and deletes it after the bootstrap reads it.</li>
+      <li>Outputs travel as one tar file, because download takes single files.</li>
+      <li>The CLI has no JSON output and waits for keyboard input when the sign-in expires. The adapter parses text and closes stdin.</li>
+      <li>Open point: how long Colab keeps a detached job alive when the kernel is idle. The longest check was 81 s.</li>
+    </ul>
+  </div>
+  <div class="ve-card key">
+    <h4>Bootstrap runner</h4>
+    <ul>
+      <li>It writes <code>exit_code</code> and <code>result.json</code> on every backend. The adapters read these files and ignore the platform's own exit status.</li>
+      <li>It executes notebooks with papermill, which stops at the first failing cell. <code>colab exec -f</code> continues after a failing cell.</li>
+      <li>It reads secrets from a file and removes the file.</li>
+    </ul>
+  </div>
+  <div class="ve-card key">
+    <h4>Modal adapter</h4>
+    <ul>
+      <li>The adapter creates one Sandbox per run inside its own app, with the outputs folder on a Volume. This replaces the generated wrapper app in the first design.</li>
+      <li>A later process reads the state with the sandbox id: running, exit code, 124 for a timeout, 137 for a kill.</li>
+      <li>Exit code 137 is ambiguous. The adapter records its own cancel in the run store.</li>
+      <li>Cost is reported per app, so one app per run gives the cost of each run about a minute after it ends.</li>
+      <li>Secrets pass through an anonymous secret at create time. The value did not appear in logs or metadata.</li>
+      <li>Modal has no call for credits left. The router shows "unknown" and asks for a budget.</li>
+      <li>Open points: GPU containers can be preempted, and nobody tested a run longer than 300 s or how long a sandbox id stays valid.</li>
+    </ul>
+  </div>
+  <div class="ve-card key">
+    <h4>Catalog</h4>
+    <ul>
+      <li>About 70% of notebook files are copies: translations, framework variants and vendor copies. Each source repo needs its own copy rule.</li>
+      <li>Keyword search alone is too weak. More than half of the notebooks contain "fine-tune". One LLM pass per notebook family at build time adds the main task, the main model and a trains flag.</li>
+      <li>92 Unsloth notebooks print their peak GPU memory in saved outputs. The crawler reads these as <code>vram_source: observed</code>.</li>
+      <li>VRAM is known for 42% of entries. The rest shows "unknown" until a run report fills it.</li>
+      <li>Colab-only code appears in about 1% of notebooks. Login prompts (15%) and secrets (32%) are the real blockers.</li>
+      <li>Three repos give 695 entries. The earlier target of 3,000 is replaced by about 1,500, to be confirmed when more sources are crawled.</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ================= 13 ================= -->
+<div id="s13" class="sec-head"><span class="num">13</span>Build status</div>
+<p class="sec-sub">State on 2026-11-29. The parts were built in parallel by subagents and joined through one adapter contract. Nothing is released and nothing is committed to git.</p>
+
+<div class="callout green"><strong>Phase 1 acceptance passed.</strong> <code>gpu-rich run examples/finetune_lora.py --backend kaggle --detach</code> sent a LoRA fine-tune of DistilBERT to Kaggle. The queue took 9 s. The job ran 53 s on 2x Tesla T4 and reached 0.86 accuracy on SST-2. <code>wait</code> reported <code>succeeded</code>, and the adapter files, <code>metrics.json</code> and <code>result.json</code> landed in the local folder.</div>
+
+<div class="tbl-wrap"><table>
+<thead><tr><th>Part</th><th>State</th><th>Proof</th></tr></thead>
+<tbody>
+<tr><td>CLI core</td><td><span class="tag t-free">works</span></td><td><code>doctor</code>, <code>backends</code>, <code>plan</code>, <code>run</code>, <code>status</code>, <code>logs</code>, <code>wait</code>, <code>pull</code>, <code>cancel</code>. End-to-end tests on the local backend cover detach, failure hints, cancel, secrets and notebooks.</td></tr>
+<tr><td>Bootstrap runner and bundle</td><td><span class="tag t-free">works</span></td><td>58 tests. Ran for real on Kaggle, Colab and Modal.</td></tr>
+<tr><td>Router</td><td><span class="tag t-free">works</span></td><td>On the real accounts it chose Kaggle as free and refused Colab, Modal and HF as paid, with a cost for each.</td></tr>
+<tr><td>Kaggle backend</td><td><span class="tag t-free">verified live</span></td><td>Full run through the CLI on 2x T4. Cancel by kernel delete was proven in the spike.</td></tr>
+<tr><td>Colab backend</td><td><span class="tag t-free">verified live</span></td><td>Full run with pull and a cancel on a real T4. The idle watchdog is tested with fakes only.</td></tr>
+<tr><td>Modal backend</td><td><span class="tag t-free">verified live</span></td><td>Full run in 42 s and a cancel in 1.7 s on a real T4. Cost about $0.007.</td></tr>
+<tr><td>HF Jobs backend</td><td><span class="tag t-paid">unverified</span></td><td>54 tests against a fake API. No real job has run. The account reports that it cannot pay.</td></tr>
+<tr><td>Brev backend</td><td><span class="tag t-paid">unverified</span></td><td>Built from the documentation. The CLI is not installed. Prices are estimates.</td></tr>
+<tr><td>SSH and local backends</td><td><span class="tag t-free">works</span></td><td>Every remote script ran for real through a local transport. No real SSH host was used.</td></tr>
+<tr><td>Skill pack and docs</td><td><span class="tag t-free">written</span></td><td><code>skills install</code> for Claude Code, Codex, Gemini CLI, Qwen Code and Cursor. README, backend guide, CI workflow. No agent has driven a full session with the skill yet.</td></tr>
+<tr><td>Catalog</td><td><span class="tag t-free">works</span></td><td>2,049 entries from 19 repos in a 6.5 MB index that ships in the package. <code>search</code>, <code>show</code>, <code>fetch</code>, <code>report</code> and <code>run ID</code> work. On 10 new questions, 64% of top-5 results fit and 8 of 10 have a fitting recipe at rank 1. One judge scored this, so the numbers are rough.</td></tr>
+</tbody></table></div>
+
+<h3>What the real runs changed</h3>
+<ul>
+  <li>Kaggle's image ships <code>torchao</code> 0.10, and its own <code>peft</code> refuses versions below 0.16. A plain LoRA script fails there. The tool now gives the fix as a hint: add <code>torchao&gt;=0.16.0</code> to the dependencies.</li>
+  <li>Kaggle's status API drops single requests. The adapter retries reads and never retries a push.</li>
+  <li>One Kaggle run stayed queued for more than 15 minutes, and the next one started in 5 s. <code>run</code> moves to the next backend when a queue is slower than 5 minutes.</li>
+  <li>A Colab status call takes 3 to 60 s, and one call can hang. The adapter retries read-only calls with a time limit.</li>
+  <li>Outputs download automatically when a run ends. A paid Colab session or Modal app is released at that moment.</li>
+  <li>A job with secrets skips Kaggle, because Kaggle has no safe way to receive them yet.</li>
+</ul>
+
+<h3>First catalog recipe on a real GPU</h3>
+<p><code>gpu-rich run unsloth/nb/whisper</code> fetched the Kaggle copy of the Unsloth Whisper notebook and ran it headless on 2x T4 with no edits. The run failed after 92 s at the import of Unsloth: a CUDA library that the notebook's own installs need is missing on Kaggle's image. The executed notebook, the log and a test report came back. So the path from catalog id to a real run works, and a portability score of 1.00 does not mean a notebook runs today. Run reports are the only real proof.</p>
+<p>The first submission of that run stayed in Kaggle's queue for 29 minutes. A second submission started in 12 s. <code>run</code> now submits again to the same backend, twice by default, before it moves to the next one.</p>
+
+<h3>Still open</h3>
+<ul>
+  <li>No coding agent has run the full loop with the skill pack. That is the phase 4 test.</li>
+  <li>The Colab watchdog, long Colab jobs with an idle kernel, Modal preemption, and every HF Jobs and Brev path are unproven on the real platforms.</li>
+  <li>Each Kaggle run leaves a private kernel on the account. A finished kernel costs nothing. <code>pull</code> can delete it if you prefer.</li>
+  <li><code>fetch</code> downloads one file. Recipes that are scripts with sibling files will not run as fetched.</li>
+  <li>The LLM pass over the catalog is written and tested with a fake only. It has never run.</li>
+  <li>The licence is not chosen, and the name is not checked on PyPI.</li>
+</ul>
+
+</div><!-- /main -->
+</div><!-- /wrap -->
+
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  import elkLayouts from 'https://cdn.jsdelivr.net/npm/@mermaid-js/layout-elk/dist/mermaid-layout-elk.esm.min.mjs';
+
+  const config = { fitPadding: 28, minHeight: 240, maxHeightPx: 1300, maxHeightVh: 1.7, maxInitialZoom: 1.3, minZoom: 0.08, maxZoom: 6.5, zoomStep: 0.14, readabilityFloor: 0.58 };
+  const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+  let activeDrag = null;
+  addEventListener('mousemove', (e) => activeDrag?.onMove(e));
+  addEventListener('mouseup', () => { activeDrag?.onEnd(); activeDrag = null; });
+
+  const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+
+  mermaid.registerLayoutLoaders(elkLayouts);
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: 'base',
+    look: 'classic',
+    layout: 'elk',
+    sequence: { actorMargin: 36, width: 130, messageFontSize: 15, actorFontSize: 15, noteFontSize: 14, diagramMarginX: 12, diagramMarginY: 12, useMaxWidth: false },
+    themeVariables: {
+      fontFamily: "'IBM Plex Sans', 'Segoe UI', sans-serif",
+      fontSize: '15px',
+      primaryColor: isDark ? '#3a2c10' : '#fdf0d5',
+      primaryBorderColor: isDark ? '#f5a524' : '#b45309',
+      primaryTextColor: isDark ? '#f1ead8' : '#231f15',
+      secondaryColor: isDark ? '#0f3327' : '#dff5ea',
+      secondaryBorderColor: isDark ? '#34d399' : '#047857',
+      secondaryTextColor: isDark ? '#f1ead8' : '#231f15',
+      tertiaryColor: isDark ? '#17293f' : '#e3edf8',
+      tertiaryBorderColor: isDark ? '#7cb7f5' : '#1d4e89',
+      tertiaryTextColor: isDark ? '#f1ead8' : '#231f15',
+      lineColor: isDark ? '#a89f88' : '#6b6452',
+      textColor: isDark ? '#f1ead8' : '#231f15',
+      actorBkg: isDark ? '#3a2c10' : '#fdf0d5',
+      actorBorder: isDark ? '#f5a524' : '#b45309',
+      actorTextColor: isDark ? '#f1ead8' : '#231f15',
+      signalColor: isDark ? '#a89f88' : '#6b6452',
+      signalTextColor: isDark ? '#f1ead8' : '#231f15',
+      labelBoxBkgColor: isDark ? '#29251b' : '#efeadc',
+      labelBoxBorderColor: isDark ? '#a89f88' : '#6b6452',
+      labelTextColor: isDark ? '#f1ead8' : '#231f15',
+      loopTextColor: isDark ? '#f1ead8' : '#231f15',
+      noteBkgColor: isDark ? '#29251b' : '#efeadc',
+      noteTextColor: isDark ? '#f1ead8' : '#231f15',
+      noteBorderColor: isDark ? '#f5a524' : '#b45309',
+      edgeLabelBackground: isDark ? '#1e1b14' : '#fffdf7'
+    }
+  });
+
+  function initDiagram(shell) {
+    const wrap = shell.querySelector('.mermaid-wrap');
+    const viewport = shell.querySelector('.mermaid-viewport');
+    const canvas = shell.querySelector('.mermaid-canvas');
+    const source = shell.querySelector('.diagram-source');
+    const label = shell.querySelector('.zoom-label');
+    if (!wrap || !viewport || !canvas || !source || !label) return;
+
+    let zoom = 1, fitMode = 'contain', panX = 0, panY = 0, svgW = 0, svgH = 0;
+    let sx = 0, sy = 0, spx = 0, spy = 0, touchDist = 0, touchCx = 0, touchCy = 0;
+
+    function constrainPan() {
+      const vpW = viewport.clientWidth, vpH = viewport.clientHeight;
+      const rW = svgW * zoom, rH = svgH * zoom, pad = config.fitPadding;
+      panX = (rW + pad * 2 <= vpW) ? (vpW - rW) / 2 : clamp(panX, vpW - rW - pad, pad);
+      panY = (rH + pad * 2 <= vpH) ? (vpH - rH) / 2 : clamp(panY, vpH - rH - pad, pad);
+    }
+    function applyTransform() {
+      const svg = canvas.querySelector('svg');
+      if (!svg || !svgW) return;
+      constrainPan();
+      svg.style.width = (svgW * zoom) + 'px';
+      svg.style.height = (svgH * zoom) + 'px';
+      canvas.style.transform = `translate(${panX}px, ${panY}px)`;
+      label.textContent = Math.round(zoom * 100) + '%';
+    }
+    function canPan() {
+      return svgW * zoom + config.fitPadding * 2 > viewport.clientWidth
+          || svgH * zoom + config.fitPadding * 2 > viewport.clientHeight;
+    }
+    function computeSmartFit() {
+      const vpW = viewport.clientWidth, vpH = viewport.clientHeight;
+      const aW = Math.max(80, vpW - config.fitPadding * 2);
+      const aH = Math.max(80, vpH - config.fitPadding * 2);
+      const contain = Math.min(aW / svgW, aH / svgH);
+      let z = contain, mode = 'contain';
+      if (contain < config.readabilityFloor) {
+        if (svgH / svgW >= vpH / Math.max(vpW, 1)) { z = aW / svgW; mode = 'width'; }
+        else { z = aH / svgH; mode = 'height'; }
+      }
+      return { zoom: clamp(z, config.minZoom, config.maxInitialZoom), mode };
+    }
+    function fitDiagram() {
+      if (!svgW) return;
+      const fit = computeSmartFit();
+      zoom = fit.zoom; fitMode = fit.mode;
+      panX = (viewport.clientWidth - svgW * zoom) / 2;
+      panY = (svgH * zoom + config.fitPadding * 2 > viewport.clientHeight) ? config.fitPadding : (viewport.clientHeight - svgH * zoom) / 2;
+      applyTransform();
+    }
+    function setOneToOne() {
+      zoom = 1; fitMode = '1:1';
+      panX = (viewport.clientWidth - svgW) / 2;
+      panY = (viewport.clientHeight - svgH) / 2;
+      applyTransform();
+    }
+    function zoomAround(factor, cx, cy) {
+      const next = clamp(zoom * factor, config.minZoom, config.maxZoom);
+      const ratio = next / zoom;
+      panX = cx - ratio * (cx - panX);
+      panY = cy - ratio * (cy - panY);
+      zoom = next; fitMode = 'custom';
+      applyTransform();
+    }
+    function readSvgNaturalSize(svg) {
+      let w = 0, h = 0;
+      if (svg.viewBox?.baseVal?.width > 0) { w = svg.viewBox.baseVal.width; h = svg.viewBox.baseVal.height; }
+      if (!w) { w = parseFloat(svg.getAttribute('width')) || 0; h = parseFloat(svg.getAttribute('height')) || 0; }
+      if (!w) { const b = svg.getBBox(); w = b.width; h = b.height; }
+      if (!w) { const r = svg.getBoundingClientRect(); w = r.width || 1000; h = r.height || 700; }
+      if (!svg.getAttribute('viewBox')) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      return { w, h };
+    }
+    function setAdaptiveHeight() {
+      if (!svgW) return;
+      const usableW = Math.max(280, wrap.getBoundingClientRect().width - 2);
+      const scale = Math.min(config.maxInitialZoom, (usableW - config.fitPadding * 2) / svgW);
+      const idealH = svgH * scale + config.fitPadding * 2 + 64;
+      const maxVp = Math.floor(innerHeight * config.maxHeightVh);
+      const hardMax = Math.min(config.maxHeightPx, Math.max(config.minHeight + 40, maxVp));
+      wrap.style.height = Math.round(clamp(idealH, config.minHeight, hardMax)) + 'px';
+    }
+    function openInNewTab() {
+      const svg = canvas.querySelector('svg');
+      if (!svg) return;
+      const clone = svg.cloneNode(true);
+      clone.style.width = ''; clone.style.height = '';
+      const bg = isDark ? '#15130e' : '#f6f3ea';
+      const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Diagram</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:${bg};padding:40px;box-sizing:border-box}svg{max-width:100%;max-height:90vh;height:auto}</style></head><body>${clone.outerHTML}</body></html>`;
+      open(URL.createObjectURL(new Blob([html], { type: 'text/html' })), '_blank');
+    }
+    async function render() {
+      try {
+        const code = source.textContent.trim();
+        const id = 'diagram-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+        const { svg } = await mermaid.render(id, code);
+        const parsed = new DOMParser().parseFromString(svg, 'text/html');
+        const parsedSvg = parsed.body.querySelector('svg');
+        if (!parsedSvg) { label.textContent = 'Error: no SVG'; return; }
+        canvas.replaceChildren(document.adoptNode(parsedSvg));
+        const svgNode = canvas.querySelector('svg');
+        const size = readSvgNaturalSize(svgNode);
+        svgW = size.w; svgH = size.h;
+        svgNode.removeAttribute('width'); svgNode.removeAttribute('height');
+        svgNode.style.maxWidth = 'none'; svgNode.style.display = 'block';
+        setAdaptiveHeight();
+        fitDiagram();
+      } catch (err) {
+        console.error('Mermaid render failed:', err);
+        label.textContent = 'Error: ' + (err.message || 'render failed');
+      }
+    }
+    const actions = {
+      'zoom-in': () => zoomAround(1 + config.zoomStep, viewport.clientWidth / 2, viewport.clientHeight / 2),
+      'zoom-out': () => zoomAround(1 / (1 + config.zoomStep), viewport.clientWidth / 2, viewport.clientHeight / 2),
+      'zoom-fit': fitDiagram,
+      'zoom-one': setOneToOne,
+      'zoom-expand': openInNewTab
+    };
+    Object.entries(actions).forEach(([action, handler]) => {
+      wrap.querySelector(`[data-action="${action}"]`)?.addEventListener('click', handler);
+    });
+    viewport.addEventListener('dblclick', fitDiagram);
+    viewport.addEventListener('wheel', (e) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const rect = viewport.getBoundingClientRect();
+        zoomAround(e.deltaY < 0 ? 1 + config.zoomStep : 1 / (1 + config.zoomStep), e.clientX - rect.left, e.clientY - rect.top);
+      }
+    }, { passive: false });
+    viewport.addEventListener('mousedown', (e) => {
+      if (e.target.closest('.zoom-controls') || !canPan()) return;
+      wrap.classList.add('is-panning');
+      sx = e.clientX; sy = e.clientY; spx = panX; spy = panY;
+      e.preventDefault();
+      activeDrag = {
+        onMove: (ev) => { panX = spx + (ev.clientX - sx); panY = spy + (ev.clientY - sy); applyTransform(); },
+        onEnd: () => wrap.classList.remove('is-panning')
+      };
+    });
+    viewport.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; spx = panX; spy = panY; }
+      else if (e.touches.length === 2) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX, dy = e.touches[0].clientY - e.touches[1].clientY;
+        touchDist = Math.sqrt(dx * dx + dy * dy);
+        const r = viewport.getBoundingClientRect();
+        touchCx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left;
+        touchCy = (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top;
+      }
+    }, { passive: true });
+    viewport.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 1 && canPan()) {
+        e.preventDefault();
+        panX = spx + (e.touches[0].clientX - sx); panY = spy + (e.touches[0].clientY - sy);
+        applyTransform();
+      } else if (e.touches.length === 2 && touchDist > 0) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX, dy = e.touches[0].clientY - e.touches[1].clientY;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        zoomAround(d / touchDist, touchCx, touchCy);
+        touchDist = d;
+      }
+    }, { passive: false });
+    new ResizeObserver(() => { if (svgW) { setAdaptiveHeight(); fitDiagram(); } }).observe(wrap);
+    render();
+  }
+  // Mermaid measures label text at render time, so the web fonts must be ready first.
+  try {
+    await Promise.race([
+      Promise.all([document.fonts.load("15px 'IBM Plex Sans'"), document.fonts.load("12px 'IBM Plex Mono'"), document.fonts.ready]),
+      new Promise(r => setTimeout(r, 2500))
+    ]);
+  } catch (e) {}
+  document.querySelectorAll('.diagram-shell').forEach(initDiagram);
+</script>
+
+<script>
+(function() {
+  const toc = document.getElementById('toc');
+  const links = toc.querySelectorAll('a');
+  const sections = [];
+  links.forEach(link => {
+    const el = document.getElementById(link.getAttribute('href').slice(1));
+    if (el) sections.push({ el, link });
+  });
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      links.forEach(l => l.classList.remove('active'));
+      const match = sections.find(s => s.el === entry.target);
+      if (match) {
+        match.link.classList.add('active');
+        if (window.innerWidth <= 1000) match.link.scrollIntoView({ block: 'nearest', inline: 'center' });
+      }
+    });
+  }, { rootMargin: '-10% 0px -80% 0px' });
+  sections.forEach(s => observer.observe(s.el));
+})();
+</script>
+</body>
+</html>

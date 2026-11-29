@@ -1,0 +1,40 @@
+{
+  "fit_rule": "A result fits when a student could use the notebook or script to do what the query asks. It must have the right task, the model family the query names, and it must train when the query says fine-tune or train. An inference-only recipe does not fit a training query. SageMaker-only and TPU-only recipes do not fit. Fixed in the phase 0 spike and not changed.",
+  "dev": [
+    "fine-tune whisper for my language",
+    "lora fine tune llama on custom dataset",
+    "train yolo object detection",
+    "image classification vit fine-tuning",
+    "text classification bert",
+    "fine tune gemma 4bit",
+    "stable diffusion dreambooth",
+    "sentence embeddings fine-tuning",
+    "document question answering layoutlm",
+    "text to speech fine-tune",
+    "train tokenizer from scratch",
+    "vision language model fine-tune"
+  ],
+  "heldout": [
+    "qlora mistral instruction tuning",
+    "fine-tune llava on my own images",
+    "named entity recognition custom dataset",
+    "semantic segmentation segformer training",
+    "summarization t5 fine-tune",
+    "speech recognition wav2vec2 low resource language",
+    "grpo reasoning model training",
+    "sdxl lora training"
+  ],
+  "heldout_new_note": "Written on 2026-11-29 before the new sources were crawled and before any search ran on the bigger index. Never used to tune ranking, aliases or extraction.",
+  "heldout_new": [
+    "train ppo agent atari",
+    "dreambooth lora flux training script",
+    "fine-tune yolo11 on custom dataset",
+    "gpt from scratch pretraining",
+    "keras image segmentation unet",
+    "dqn reinforcement learning cartpole",
+    "fine-tune llama 3 with qlora",
+    "setfit few-shot text classification",
+    "train variational autoencoder",
+    "rag with open source llm"
+  ]
+}
