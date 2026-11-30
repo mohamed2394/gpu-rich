@@ -12,7 +12,7 @@ Read these files first:
 
 ## 1. Do a spike first
 
-Before you write the adapter, run the platform by hand with a small script under `spikes/<platform>/`. Record every surprise in `spikes/<platform>/findings.json`. Answer at least these questions:
+Before you write the adapter, run the platform by hand with a small script under `spikes/<platform>/`. Record every surprise in `spikes/<platform>/findings.json`. The `spikes/` folder is in `.gitignore`, because the findings hold account names and run links. Answer at least these questions:
 
 - How do I start a job that keeps running after my process exits? What id do I get back?
 - How does a NEW process find the job again, read its state and its exit code?

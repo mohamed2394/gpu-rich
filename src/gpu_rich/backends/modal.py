@@ -1,6 +1,6 @@
 """The `modal` backend: one Modal Sandbox per run, inside its own app, outputs on a Volume.
 
-Pattern from the phase 0 spike (spikes/modal/findings.json):
+Pattern from the phase 0 spike:
   * submit uploads the bundle to the shared Volume `gpu-rich-runs` under runs/<run_id>/,
     looks up (creates) the app `gpr-<run_id>` and starts one Sandbox. The sandbox id
     (`sb-...`) is the RemoteRef id. One app per run gives a per-run cost in

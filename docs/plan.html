@@ -744,7 +744,7 @@ flowchart LR
 ├── tests/
 │   ├── unit/ · contract/ · catalog/
 │   └── live/                   real platforms, off by default
-├── spikes/                     phase 0 experiments, kept for reference
+├── spikes/                     phase 0 experiments, local only (not in git)
 ├── docs/plan.html
 └── .github/workflows/ci.yml · catalog.yml</code></pre>
   </div>
@@ -945,7 +945,7 @@ flowchart LR
     <ul>
       <li><b>Name: decided.</b> The project is <code>gpu-rich</code>. The local folder still has the old name.</li>
       <li><b>kllm author: decided.</b> No invitation.</li>
-      <li><b>Licence: open.</b> I recommend Apache-2.0. It matches most of the tools we wrap.</li>
+      <li><b>Licence: Apache-2.0.</b> It matches most of the tools we wrap.</li>
     </ul>
   </div>
 </div>
@@ -954,7 +954,7 @@ flowchart LR
 
 <!-- ================= 12 ================= -->
 <div id="s12" class="sec-head"><span class="num">12</span>Phase 0 results</div>
-<p class="sec-sub">Real runs on real accounts, 2026-11-29. Scripts and raw findings are in <code>spikes/</code>.</p>
+<p class="sec-sub">Real runs on real accounts, 2026-11-29. The scripts and raw findings stay local in <code>spikes/</code> and are not in the repository.</p>
 
 <div class="tbl-wrap"><table>
 <thead><tr><th>Spike</th><th>Verdict</th><th>What the run showed</th></tr></thead>
@@ -1069,7 +1069,7 @@ flowchart LR
   <li>Each Kaggle run leaves a private kernel on the account. A finished kernel costs nothing. <code>pull</code> can delete it if you prefer.</li>
   <li><code>fetch</code> downloads one file. Recipes that are scripts with sibling files will not run as fetched.</li>
   <li>The LLM pass over the catalog is written and tested with a fake only. It has never run.</li>
-  <li>The licence is not chosen, and the name is not checked on PyPI.</li>
+  <li>Done: the licence is Apache-2.0, and <code>gpu-rich</code> 0.0.1 is on PyPI and GitHub.</li>
 </ul>
 
 </div><!-- /main -->

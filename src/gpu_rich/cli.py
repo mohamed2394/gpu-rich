@@ -250,7 +250,12 @@ def doctor():
                      + (f"  {r['detail']}" if r["detail"] else "") + (f"\n     fix: {r['fix']}" if r["fix"] else ""))
     ready = [r["backend"] for r in rows if r["ok"]]
     remote_ready = [b for b in ready if b != "local"]
-    emit({"ready": ready, "remote_ready": remote_ready, "backends": rows}, "\n".join(human))
+    next_step = None
+    if not remote_ready:
+        next_step = ("No GPU backend is ready. Kaggle is the fastest free start: create a token at "
+                     "kaggle.com > Settings > API, save it to ~/.kaggle/access_token, then run `gpu-rich doctor` again.")
+        human.append("\n" + next_step)
+    emit({"ready": ready, "remote_ready": remote_ready, "backends": rows, "next_step": next_step}, "\n".join(human))
     if not remote_ready:  # nothing but this machine can run a job: exit 3 so scripts notice
         raise typer.Exit(output.EXIT_AUTH)
 
@@ -364,8 +369,10 @@ def run(
     p = router.plan(spec, _order(backend), allow_paid=allow_paid, budget_usd=budget, forced=bool(backend))
     usable = [c.backend for c in p.usable()]
     if not usable:
-        reasons = "; ".join(f"{c.backend}: {c.reason}" for c in p.candidates)
-        fail(f"No backend can run this job now. {reasons}", kind="quota", fix="Run `gpu-rich doctor`")
+        sep = "; " if output.state.json else "\n  "  # one line for JSON readers, one backend per line for people
+        reasons = sep.join(f"{c.backend}: {c.reason}" for c in p.candidates)
+        fail(f"No backend can run this job now.{' ' if output.state.json else sep}{reasons}", kind="quota",
+             fix="Run `gpu-rich doctor`")
     # Free queues stall at times, and a fresh submission often starts in seconds. So each backend gets
     # `requeue` extra tries before the next backend is used.
     attempts = [n for n in usable for _ in range(1 + (max(0, requeue) if qt > 0 else 0))]

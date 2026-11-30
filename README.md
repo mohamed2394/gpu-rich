@@ -8,16 +8,18 @@ It is made for students and people who start with machine learning and have no G
 
 ## Status
 
-Alpha. Not published on PyPI yet. Commands and JSON fields can still change.
+Alpha, version 0.0.1 on [PyPI](https://pypi.org/project/gpu-rich/). Commands and JSON fields can still change.
+
+The table says how far each backend is tested. "Tested with real runs" means that a full job ran on a real account: submit, logs, results, cancel.
 
 | Backend | Cost | State |
 |---|---|---|
-| `kaggle` | free, about 30 GPU hours each week | verified in spikes |
-| `colab` | free when a GPU is available; uses compute units when your account has them | verified in spikes |
-| `modal` | paid, 30 USD of monthly credits on the Starter plan | verified in spikes |
-| `hf` (Hugging Face Jobs) | paid | built from documentation, not yet run |
-| `brev` (NVIDIA Brev) | paid | built from documentation, not yet run |
-| `ssh:<host>` | your own machine | works with any host you can `ssh` to |
+| `kaggle` | free, about 30 GPU hours each week | tested with real runs |
+| `colab` | free when a GPU is available; uses compute units when your account has them | tested with real runs on an account with compute units; the free path is not tested yet |
+| `modal` | paid, 30 USD of monthly credits on the Starter plan | tested with real runs |
+| `hf` (Hugging Face Jobs) | paid | experimental: built from documentation, never run on a real account |
+| `brev` (NVIDIA Brev) | paid | experimental: built from documentation, never run on a real account |
+| `ssh:<host>` | your own machine | tested against a local fake host only |
 | `local` | this machine | for smoke tests |
 
 The Colab backend works on Linux and macOS only, because the official Colab CLI does not support Windows.
@@ -27,15 +29,29 @@ The Colab backend works on Linux and macOS only, because the official Colab CLI 
 You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-git clone <this repository> gpu-rich
-cd gpu-rich
-uv tool install --editable .
-gpu-rich --version
+uv tool install gpu-rich
+gpu-rich doctor
 ```
 
-`uv tool install gpu-rich` will work after the first release.
+To try it without an install, run `uvx gpu-rich doctor`.
 
-Then sign in to the platforms you want to use. `gpu-rich doctor` tells you how, for each one.
+`gpu-rich doctor` lists every backend and gives one fix line for each backend that is not ready.
+
+## Your first run, on a free Kaggle GPU
+
+1. Create a Kaggle account and verify your phone number in the Kaggle settings. Kaggle gives GPU time to verified accounts only.
+2. Go to kaggle.com > Settings > API and create a token. Save it to `~/.kaggle/access_token`.
+3. Run `gpu-rich doctor`. The `kaggle` line must start with `ok`.
+4. Run the example. It fine-tunes a small text classifier with LoRA in about 5 minutes.
+
+```bash
+curl -LO https://raw.githubusercontent.com/mohamed2394/gpu-rich/main/examples/finetune_lora.py
+gpu-rich run finetune_lora.py
+```
+
+The results come back to `./gpu-rich-runs/RUN_ID/outputs/`: `metrics.json` and the LoRA adapter.
+
+The Kaggle queue is slow at times. `gpu-rich` cancels a run that does not start in 5 minutes and submits it again, because a new submission usually starts in seconds.
 
 ## Quickstart for a person (60 seconds)
 
@@ -134,6 +150,8 @@ Notebooks keep the same keys in their metadata under `gpu-rich`. The full format
 - Adding a platform: [docs/adding-a-backend.md](docs/adding-a-backend.md).
 - Release check with a real agent: [docs/agent-e2e.md](docs/agent-e2e.md).
 - The design: [docs/plan.html](docs/plan.html).
+
+The catalog is an index of 2,049 public notebooks and scripts from 19 repositories. It links to them and does not copy them. Most entries are not tested on these backends yet, so a recipe can fail because of its own dependencies.
 
 ## A note on the language
 
