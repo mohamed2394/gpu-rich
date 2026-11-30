@@ -34,7 +34,7 @@ A run object always has `run_id`. A command error has only the `error` key.
 
 ## version
 
-`gpu-rich --version` prints the version, for example `0.0.2`, and exits. `gpu-rich --json --version` gives `{"version": "0.0.2"}`.
+`gpu-rich --version` prints the version, for example `0.0.3`, and exits. `gpu-rich --json --version` gives `{"version": "0.0.3"}`.
 
 ## doctor
 

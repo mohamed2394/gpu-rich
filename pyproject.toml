@@ -1,6 +1,6 @@
 [project]
 name = "gpu-rich"
-version = "0.0.2"
+version = "0.0.3"
 description = "Free GPUs, driven from your terminal by your AI agent."
 readme = "README.md"
 license = "Apache-2.0"
