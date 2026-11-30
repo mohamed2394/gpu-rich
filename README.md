@@ -6,9 +6,9 @@ Free GPUs, driven from your terminal by your AI agent.
 
 It is made for students and people who start with machine learning and have no GPU budget.
 
-![A terminal session: gpu-rich picks the free Kaggle GPU, runs a LoRA fine-tune and brings the results back](https://raw.githubusercontent.com/mohamed2394/gpu-rich/main/docs/img/demo.svg)
+![A 28-second demo: an agent gets a request, gpu-rich picks the free Kaggle GPU, trains a model and brings the results back](https://raw.githubusercontent.com/mohamed2394/gpu-rich/main/docs/img/demo.gif)
 
-The picture shows the output of a real run on a free Kaggle T4, shortened.
+Every terminal line and number in the demo comes from a real run on a free Kaggle T4.
 
 ## Status
 

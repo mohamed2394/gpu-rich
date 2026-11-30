@@ -19,3 +19,6 @@ spikes/
 
 # Agent worktrees are local copies of the repo.
 .claude/worktrees/
+
+# Demo film source and build files (large audio and video)
+media/
