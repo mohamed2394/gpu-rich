@@ -3,7 +3,7 @@ name: gpu-rich
 description: Run a training script or a Jupyter notebook on a free or cheap remote GPU (Kaggle, Google Colab, Modal, Hugging Face Jobs, NVIDIA Brev, an SSH host) with the gpu-rich CLI, follow the run, and bring the results back. Use when the user wants to train or fine-tune a model, run a notebook or a script on a GPU, has no GPU or no GPU budget, mentions Kaggle, Colab or Modal for compute, hits a CUDA out-of-memory error on a remote run, or asks for a fine-tuning recipe or example notebook to start from.
 compatibility: Requires the gpu-rich CLI on PATH and network access. The Colab backend works on Linux and macOS only.
 metadata:
-  version: "0.0.1"
+  version: "0.0.2"
 ---
 
 # gpu-rich

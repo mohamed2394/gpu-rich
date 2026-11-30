@@ -16,3 +16,6 @@ gpu-rich-reports/
 
 # Phase 0 experiments stay local: they hold account names and run URLs.
 spikes/
+
+# Agent worktrees are local copies of the repo.
+.claude/worktrees/

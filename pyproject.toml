@@ -1,6 +1,6 @@
 [project]
 name = "gpu-rich"
-version = "0.0.1"
+version = "0.0.2"
 description = "Free GPUs, driven from your terminal by your AI agent."
 readme = "README.md"
 license = "Apache-2.0"
@@ -36,6 +36,10 @@ packages = ["src/gpu_rich"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "skills" = "gpu_rich/_skills"
+
+[tool.hatch.build.targets.sdist]
+# An explicit list: local folders such as agent worktrees must never reach the source archive.
+include = ["src", "skills", "tests", "examples", "docs", "catalog-build", "README.md", "LICENSE", "pyproject.toml"]
 
 [dependency-groups]
 dev = ["pytest>=8", "papermill>=2.6", "ipykernel>=6", "nbformat>=5", "modal>=1.6", "huggingface_hub>=1.0"]

@@ -6,13 +6,13 @@ Free GPUs, driven from your terminal by your AI agent.
 
 It is made for students and people who start with machine learning and have no GPU budget.
 
-![A terminal session: gpu-rich picks the free Kaggle GPU, runs a LoRA fine-tune and brings the results back](docs/img/demo.svg)
+![A terminal session: gpu-rich picks the free Kaggle GPU, runs a LoRA fine-tune and brings the results back](https://raw.githubusercontent.com/mohamed2394/gpu-rich/main/docs/img/demo.svg)
 
 The picture shows the output of a real run on a free Kaggle T4, shortened.
 
 ## Status
 
-Alpha, version 0.0.1 on [PyPI](https://pypi.org/project/gpu-rich/). Commands and JSON fields can still change.
+Alpha, on [PyPI](https://pypi.org/project/gpu-rich/). Commands and JSON fields can still change.
 
 The table says how far each backend is tested. "Tested with real runs" means that a full job ran on a real account: submit, logs, results, cancel.
 
@@ -131,7 +131,7 @@ A script says what it needs in a [PEP 723](https://peps.python.org/pep-0723/) he
 - `secrets`: names of environment variables. The values come from your shell, never from the file.
 - `max_hours`: the job stops at this time.
 
-Notebooks keep the same keys in their metadata under `gpu-rich`. The full format is in [skills/gpu-rich/references/job-format.md](skills/gpu-rich/references/job-format.md).
+Notebooks keep the same keys in their metadata under `gpu-rich`. The full format is in [skills/gpu-rich/references/job-format.md](https://github.com/mohamed2394/gpu-rich/blob/main/skills/gpu-rich/references/job-format.md).
 
 ## Rules the tool follows
 
@@ -152,9 +152,9 @@ Notebooks keep the same keys in their metadata under `gpu-rich`. The full format
 ## For contributors
 
 - Tests: `uv run --group dev pytest`. Live tests against real platforms run only with `GPU_RICH_LIVE=1`.
-- Adding a platform: [docs/adding-a-backend.md](docs/adding-a-backend.md).
-- Release check with a real agent: [docs/agent-e2e.md](docs/agent-e2e.md).
-- The design: [docs/plan.html](docs/plan.html).
+- Adding a platform: [docs/adding-a-backend.md](https://github.com/mohamed2394/gpu-rich/blob/main/docs/adding-a-backend.md).
+- Release check with a real agent: [docs/agent-e2e.md](https://github.com/mohamed2394/gpu-rich/blob/main/docs/agent-e2e.md).
+- The design: [docs/plan.html](https://github.com/mohamed2394/gpu-rich/blob/main/docs/plan.html).
 
 The catalog is an index of 2,049 public notebooks and scripts from 19 repositories. It links to them and does not copy them. Most entries are not tested on these backends yet, so a recipe can fail because of its own dependencies.
 
@@ -164,4 +164,4 @@ The tool is written in Python, because the platform SDKs are Python and ML stude
 
 ## Licence
 
-Apache-2.0. See [LICENSE](LICENSE). The recipe catalog links to third-party notebooks; each one keeps its own licence.
+Apache-2.0. See [LICENSE](https://github.com/mohamed2394/gpu-rich/blob/main/LICENSE). The recipe catalog links to third-party notebooks; each one keeps its own licence.
