@@ -1,13 +1,13 @@
 """Backend registry. Adapters are imported lazily so a missing SDK breaks only its own backend.
 
-Names: kaggle, colab, modal, hf, brev, local, and ssh:<host> for a host from the config file.
+Names: kaggle, colab, modal, hf, brev, vast, local, and ssh:<host> for a host from the config file.
 """
 from __future__ import annotations
 
 from .base import Backend, BackendError
 
 # Default preference order for the router: free and reliable first.
-_NAMES = ("kaggle", "colab", "modal", "hf", "brev", "local")
+_NAMES = ("kaggle", "colab", "modal", "hf", "brev", "vast", "local")
 
 _CLASSES = {
     "kaggle": ("kaggle", "KaggleBackend"),
@@ -15,6 +15,7 @@ _CLASSES = {
     "modal": ("modal", "ModalBackend"),
     "hf": ("hf_jobs", "HFJobsBackend"),
     "brev": ("brev", "BrevBackend"),
+    "vast": ("vast", "VastBackend"),
     "local": ("local", "LocalBackend"),
 }
 

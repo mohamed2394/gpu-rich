@@ -2,7 +2,7 @@
 
 Free GPUs, driven from your terminal by your AI agent.
 
-`gpu-rich` sends a Python script or a Jupyter notebook to a free or cheap GPU (Kaggle, Google Colab, Modal, Hugging Face Jobs, NVIDIA Brev, or your own machine over SSH). It follows the run, and it brings the results back to your folder. A searchable index of public notebooks and fine-tuning recipes helps your coding agent find something to run.
+`gpu-rich` sends a Python script or a Jupyter notebook to a free or cheap GPU (Kaggle, Google Colab, Modal, Hugging Face Jobs, NVIDIA Brev, Vast.ai, or your own machine over SSH). It follows the run, and it brings the results back to your folder. A searchable index of public notebooks and fine-tuning recipes helps your coding agent find something to run.
 
 It is made for students and people who start with machine learning and have no GPU budget.
 
@@ -23,6 +23,7 @@ The table says how far each backend is tested. "Tested with real runs" means tha
 | `modal` | paid, 30 USD of monthly credits on the Starter plan | tested with real runs |
 | `hf` (Hugging Face Jobs) | paid | experimental: built from documentation, never run on a real account |
 | `brev` (NVIDIA Brev) | paid | experimental: built from documentation, never run on a real account |
+| `vast` (Vast.ai) | paid, live marketplace price | experimental: built from documentation, never run on a real account |
 | `ssh:<host>` | your own machine | tested against a local fake host only |
 | `local` | this machine | for smoke tests |
 
