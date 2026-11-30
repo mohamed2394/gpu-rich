@@ -19,6 +19,11 @@ modal = ["modal>=1.6"]
 hf = ["huggingface_hub>=1.0"]
 all = ["modal>=1.6", "huggingface_hub>=1.0"]
 
+[project.urls]
+Homepage = "https://github.com/mohamed2394/gpu-rich"
+Repository = "https://github.com/mohamed2394/gpu-rich"
+Issues = "https://github.com/mohamed2394/gpu-rich/issues"
+
 [project.scripts]
 gpu-rich = "gpu_rich.cli:app"
 
