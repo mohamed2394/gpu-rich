@@ -1,5 +1,5 @@
 """Contract tests for the Vast.ai adapter: a fake `vastai` CLI plus the SSH adapter's local transport.
-Nothing here talks to Vast.ai or spends money; the adapter is NOT yet verified on the real platform.
+Nothing here talks to Vast.ai or spends money; one real run passed on 2026-11-30 (see vast.py).
 
 The fake answers like the real CLI does with `--raw`: JSON on success, and the text
 `Failed with error <code>: <msg>` WITH EXIT CODE 0 on an HTTP error. On `create instance` it
@@ -52,6 +52,9 @@ def _kill_pidfile(path: Path) -> None:
             target()
         except (ProcessLookupError, PermissionError):
             pass
+
+
+LOCAL_PUBKEY = "ssh-ed25519 AAAAlocalfake student@laptop"
 
 
 class FakeVast:
@@ -122,6 +125,9 @@ class FakeVast:
             iid = self._new(label, args[args.index("--onstart-cmd") + 1])
             return 0, json.dumps({"success": True, "new_contract": iid}), ""
         iid = int(args[2])
+        if cmd == "attach ssh":
+            self.instances[iid].setdefault("keys", []).append(args[3])
+            return 0, json.dumps({"success": True}), ""
         if cmd == "show instance":
             if iid not in self.instances:
                 if self.gone_style == "404":
@@ -129,6 +135,8 @@ class FakeVast:
                 return 0, json.dumps({"instances": None}), ""
             return 0, json.dumps(self._row(iid)), ""
         if cmd == "destroy instance":
+            if "-y" not in args:  # the real CLI asks, reads no answer and aborts, with exit code 0
+                return 0, "Are you sure you want to destroy instance? [y/N] \nAborted.\n", ""
             if self.destroy_fails:
                 return 0, "Failed with error 500: server error\n", ""
             if iid not in self.instances:
@@ -174,6 +182,9 @@ def fake(tmp_path, monkeypatch):
     monkeypatch.setenv("GPU_RICH_HOME", str(tmp_path / "gpr-home"))
     for var in ("GPU_RICH_VAST_IMAGE", "GPU_RICH_VAST_DISK_GB", "GPU_RICH_VAST_MAX_USD_PER_HOUR"):
         monkeypatch.delenv(var, raising=False)
+    pub = tmp_path / "id_test.pub"  # the tests never read the real ~/.ssh
+    pub.write_text(LOCAL_PUBKEY + "\n")
+    monkeypatch.setenv("GPU_RICH_VAST_SSH_PUBKEY", str(pub))
     f = FakeVast(tmp_path / "instances")
     yield f
     for iid in list(f.instances):  # never leave a sleeper, a watchdog or a runner behind
@@ -211,7 +222,7 @@ def test_instance_label():
 def test_doctor_ok_says_not_verified(b):
     st = b.doctor()
     assert st.ok and st.account == "student@example.edu"
-    assert "credit 12.50 USD" in st.detail and "not yet verified by a real run" in st.detail
+    assert "credit 12.50 USD" in st.detail and st.detail.endswith("USD.")
 
 
 def test_doctor_no_api_key(fake, b):
@@ -229,10 +240,27 @@ def test_doctor_cli_missing(monkeypatch, tmp_path):
     assert "pip install vastai" in st.fix and "vastai set api-key" in st.fix and "\n" not in st.fix
 
 
-def test_doctor_no_ssh_key_on_the_account(fake, b):
+def test_doctor_no_ssh_key_anywhere(fake, b, monkeypatch, tmp_path):
     fake.ssh_keys = []
+    monkeypatch.setenv("GPU_RICH_VAST_SSH_PUBKEY", str(tmp_path / "missing.pub"))
     st = b.doctor()
     assert not st.ok and st.fix == SSHKEY_FIX and "no SSH key" in st.detail
+
+
+def test_team_account_without_account_keys_is_ready(fake, b):
+    fake.ssh_keys = []  # a team API key: `vastai create ssh-key` is refused, so no account key can exist
+    assert b.doctor().ok
+
+
+def test_submit_attaches_the_local_key_to_the_instance(fake, b, tmp_path):
+    fake.ssh_keys = []
+    ref = b.submit(make_bundle(tmp_path), spec(), "r-team")
+    attach = calls(fake, "attach", "ssh")
+    assert len(attach) == 1 and attach[0][2] == ref.id and attach[0][3] == LOCAL_PUBKEY
+    order = [" ".join(c[:2]) for c in fake.calls]
+    assert order.index("create instance") < order.index("attach ssh")
+    assert fake.instances[int(ref.id)]["keys"] == [LOCAL_PUBKEY]
+    b.cancel(ref)
 
 
 def test_quota_is_the_credit(fake, b):
@@ -294,7 +322,7 @@ def test_happy_path(tmp_path, fake, b, capsys):
 
     (create,) = calls(fake, "create", "instance")
     assert create[2] == "9001", "the cheapest offer"
-    assert opt(create, "--image") == "pytorch/pytorch" and opt(create, "--disk") == "30"
+    assert opt(create, "--image") == "pytorch/pytorch:2.14.1-cuda12.6-cudnn9-runtime" and opt(create, "--disk") == "30"
     assert opt(create, "--label") == "gpr-r-abc123"
     assert {"--ssh", "--direct", "--cancel-unavail"} <= set(create) and "--bid_price" not in create
     onstart = opt(create, "--onstart-cmd")
@@ -374,7 +402,7 @@ def test_failed_create_that_left_an_instance_is_destroyed_by_label(tmp_path, fak
     fake.create_leaves_partial = True
     with pytest.raises(BackendError) as e:
         b.submit(make_bundle(tmp_path), spec(), "r-partial")
-    assert "scheduling failed" in str(e.value) and "Instance 7000001 was destroyed" in str(e.value)
+    assert "scheduling failed" in str(e.value) and "was destroyed" in str(e.value)
     assert fake.instances == {}
 
 
@@ -615,3 +643,96 @@ def test_idle_watchdog_stops_a_forgotten_instance(tmp_path, fake):
     log = (fake.home(7000001) / ".gpu-rich/runs/r-forgot/watchdog.log").read_text()
     assert "nobody pulled" in log
     b.cancel(ref)
+
+
+# ---------------------------------------------------------------- best deal
+MARKET = [  # prices and DLPerf scores close to the real market on 2026-11-30
+    {"id": 1, "gpu_name": "Quadro P2000", "num_gpus": 1, "gpu_ram": 5120, "dph_total": 0.038, "dlperf": 1.0},
+    {"id": 2, "gpu_name": "RTX 3060", "num_gpus": 1, "gpu_ram": 12288, "dph_total": 0.066, "dlperf": 12.3},
+    {"id": 3, "gpu_name": "RTX A4000", "num_gpus": 1, "gpu_ram": 16376, "dph_total": 0.092, "dlperf": 21.2},
+    {"id": 4, "gpu_name": "Tesla P40", "num_gpus": 1, "gpu_ram": 23040, "dph_total": 0.080, "dlperf": 3.0},
+    {"id": 5, "gpu_name": "RTX 5060 Ti", "num_gpus": 1, "gpu_ram": 16311, "dph_total": 0.092, "dlperf": 38.3},
+    {"id": 6, "gpu_name": "Tesla T4", "num_gpus": 1, "gpu_ram": 15360, "dph_total": 0.147, "dlperf": 4.3},
+]
+
+
+def test_named_gpu_is_a_floor_the_cheapest_equal_or_better_machine_wins(fake, b):
+    fake.offers = [dict(o) for o in MARKET]
+    row = b._pick_offer(spec(gpu="T4"))
+    # the P40 is cheaper but slower than a T4; the A4000 and the 5060 Ti cost the same, the faster one wins
+    assert (row["gpu_name"], row["dph_total"]) == ("RTX 5060 Ti", 0.092)
+    [offer] = b.offers_for(spec(gpu="T4"))
+    assert (offer.gpu, offer.stands_in_for, offer.usd_per_hour) == ("RTX 5060 Ti", "T4", 0.092)
+
+
+def test_named_gpu_wins_when_it_is_the_cheapest(fake, b):
+    fake.offers = [dict(o) for o in MARKET]
+    [offer] = b.offers_for(spec(gpu="3060"))
+    assert (offer.gpu, offer.stands_in_for) == ("RTX 3060", None)
+
+
+def test_exact_gpu_setting_keeps_the_named_model(fake, b, monkeypatch):
+    fake.offers = [dict(o) for o in MARKET]
+    monkeypatch.setenv("GPU_RICH_VAST_EXACT_GPU", "1")
+    assert b._pick_offer(spec(gpu="T4"))["gpu_name"] == "Tesla T4"
+
+
+def test_job_without_gpu_name_skips_machines_slower_than_a_t4(fake, b):
+    fake.offers = [dict(o) for o in MARKET]
+    assert b._pick_offer(spec())["gpu_name"] == "RTX 3060"
+
+
+def test_named_gpu_that_is_not_listed_uses_the_known_floor(fake, b):
+    fake.offers = [dict(o) for o in MARKET if o["gpu_name"] != "Tesla T4"]
+    assert b._pick_offer(spec(gpu="T4"))["gpu_name"] == "RTX 5060 Ti"
+    with pytest.raises(BackendError):
+        b._pick_offer(spec(gpu="H100"))
+
+
+def test_router_accepts_a_stand_in_and_names_it(fake, b, monkeypatch):
+    from gpu_rich import router
+    fake.offers = [dict(o) for o in MARKET]
+    monkeypatch.setattr(router.backends, "get", lambda name: b)
+    c = router._evaluate("vast", spec(gpu="T4", max_hours=0.5), allow_paid=True, budget_usd=None, forced=True)
+    assert c.ok and c.offer.gpu == "RTX 5060 Ti" and "in place of T4" in c.reason and c.est_cost_usd == 0.046
+
+
+def test_pull_log_with_the_word_error_is_not_a_start_failure(tmp_path, fake, b):
+    fake.status_msg = "#7 6.3 Selecting previously unselected package liberror-perl.\n#7 6.4 Unpacking ..."
+    ref = b.submit(make_bundle(tmp_path), spec(), "r-pull")
+    assert ref.backend == "vast"
+    b.cancel(ref)
+
+
+def test_destroy_passes_the_confirmation_flag(tmp_path, fake, b):
+    ref = b.submit(make_bundle(tmp_path), spec(), "r-yes")
+    b.cancel(ref)
+    assert "-y" in calls(fake, "destroy")[0] and fake.instances == {}
+
+
+def test_machine_that_does_not_start_is_replaced_by_the_next_best(tmp_path, fake):
+    fake.offers = [dict(o, machine_id=100 + o["id"]) for o in MARKET]
+    b = FakeVastBackend(fake)
+    real, tried = b._wait_ssh, []
+
+    def flaky(iid):
+        tried.append(iid)
+        if len(tried) == 1:
+            raise BackendError(f"SSH to Vast.ai instance {iid} did not work after 300 s: refused", kind="platform")
+        return real(iid)
+
+    b._wait_ssh = flaky
+    ref = b.submit(make_bundle(tmp_path), spec(gpu="T4"), "r-flaky")
+    assert len(tried) == 2 and tried[0] not in fake.instances, "the first machine is destroyed"
+    assert ref.extra["gpu"] == "RTX A4000", "the 5060 Ti failed; the next best deal is the A4000"
+    b.cancel(ref)
+    assert fake.instances == {}
+
+
+def test_three_machines_that_do_not_start_end_the_run(tmp_path, fake):
+    b = FakeVastBackend(fake, down=(DIRECT_IP, PROXY_HOST))
+    b.ssh_timeout = 0.2
+    fake.offers = [dict(o, machine_id=100 + o["id"]) for o in MARKET]
+    with pytest.raises(BackendError):
+        b.submit(make_bundle(tmp_path), spec(), "r-three")
+    assert len(calls(fake, "create")) == 3 and fake.instances == {}

@@ -23,7 +23,7 @@ The table says how far each backend is tested. "Tested with real runs" means tha
 | `modal` | paid, 30 USD of monthly credits on the Starter plan | tested with real runs |
 | `hf` (Hugging Face Jobs) | paid | experimental: built from documentation, never run on a real account |
 | `brev` (NVIDIA Brev) | paid | experimental: built from documentation, never run on a real account |
-| `vast` (Vast.ai) | paid, live marketplace price | experimental: built from documentation, never run on a real account |
+| `vast` (Vast.ai) | paid, live marketplace price | tested with one real run; picks the cheapest machine that is at least as good as the GPU you name |
 | `ssh:<host>` | your own machine | tested against a local fake host only |
 | `local` | this machine | for smoke tests |
 

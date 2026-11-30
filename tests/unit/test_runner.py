@@ -510,3 +510,17 @@ def test_notebook_failing_cell_stops_and_keeps_the_executed_notebook(tmp_path: P
     assert "cell one ran" in cell_text(one)
     assert any(out["output_type"] == "error" and out["ename"] == "ValueError" for out in two["outputs"])
     assert three["outputs"] == [] and three["execution_count"] is None
+
+
+def test_install_in_a_container_may_write_to_a_managed_python(monkeypatch) -> None:
+    import importlib
+
+    mod = importlib.import_module("gpu_rich.bootstrap.runner")
+    seen = {}
+    monkeypatch.setattr(mod, "stream", lambda cmd, cwd, env, hidden: (seen.update(env=env), (0, False))[1])
+    monkeypatch.setattr(mod, "in_container", lambda: True)
+    assert mod.install("python3", ["peft"], ".", {"A": "1"}, []) == 0
+    assert seen["env"]["PIP_BREAK_SYSTEM_PACKAGES"] == "1" and seen["env"]["UV_BREAK_SYSTEM_PACKAGES"] == "true"
+    monkeypatch.setattr(mod, "in_container", lambda: False)
+    mod.install("python3", ["peft"], ".", {"A": "1"}, [])
+    assert seen["env"] == {"A": "1"}, "a real machine keeps its protection"

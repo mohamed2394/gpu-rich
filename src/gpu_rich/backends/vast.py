@@ -1,11 +1,12 @@
 """The `vast` backend: one Vast.ai instance per run, driven by the `vastai` CLI, used over SSH.
 
-STATUS: NOT YET VERIFIED ON THE REAL PLATFORM. Every command below comes from the Vast.ai
-docs and the vast-cli source; the tests run the same code against a fake `vastai` and a
-local SSH transport. Nobody rented an instance to check it.
+STATUS: one real run passed on 2026-11-30 (CLI 1.12.0, a team account): search, create, attach ssh,
+SSH, submit, logs, pull and destroy. Not yet run on the real platform: `cancel` of a live job and the
+watchdog that stops a forgotten instance. The tests run the same code against a fake `vastai` and a
+local SSH transport.
 
 Flow of one run:
-  1. `vastai search offers '<query>' -o dph --raw`: the cheapest on-demand offer that fits.
+  1. `vastai search offers '<query>' -o dph --raw`: the best deal (see `_best_deal`).
   2. `vastai create instance <offer> --image <IMAGE> --disk <GB> --label gpr-<run_id> --ssh
      --direct --cancel-unavail --onstart-cmd <ONSTART_SH> --raw`. Answer: {"success", "new_contract"}.
   3. Poll `vastai show instance <id> --raw` (bounded) until `actual_status` is `running`.
@@ -46,6 +47,9 @@ Vast CLI facts this adapter relies on (looked up 2026-11-30, vast-cli `vast.py` 
   * `vastai show user --raw`: object with `email`, `credit`, `balance`; no API key.
   * `vastai show ssh-keys --raw`: the account's SSH public keys. Account keys reach NEW
     instances only. https://docs.vast.ai/guides/instances/connect/ssh
+  * A TEAM API key cannot hold account keys: `vastai create ssh-key` answers "400: Team SSH keys
+    are not supported" (seen on a real team account, 2026-11-30). So submit also runs
+    `vastai attach ssh ID KEY` with this machine's public key on every new instance.
   * `vastai search offers [-o FIELDS] [--limit N] [--storage GB] [query]`: on-demand by default.
     Query fields used: num_gpus, gpu_ram (GB), dph (USD per hour), disk_space (GB),
     duration (days), reliability, rentable, verified, rented. Raw rows have `id`, `gpu_name`,
@@ -73,6 +77,7 @@ import json
 import os
 import re
 import shlex
+import statistics
 import shutil
 import subprocess
 import time
@@ -85,15 +90,25 @@ from .brev import WATCHDOG_SH
 from .ssh import SSHBackend, detach_sh, rq
 
 KEYS_URL = "https://cloud.vast.ai/manage-keys/"
-INSTALL_FIX = f"Run `pip install vastai`, then `vastai set api-key YOUR_KEY` (make the key at {KEYS_URL})"
+INSTALL_FIX = f"Run `uv tool install vastai` (or `pip install vastai`), then `vastai set api-key YOUR_KEY` (make the key at {KEYS_URL})"
 KEY_FIX = f"Run `vastai set api-key YOUR_KEY` (make the key at {KEYS_URL})"
-SSHKEY_FIX = ('Run `vastai create ssh-key "$(cat ~/.ssh/id_ed25519.pub)"` '
-              "(make the key first with `ssh-keygen -t ed25519` when you have none)")
+# A pinned tag: a host can hold an old copy of `latest` (a real run got torch 2.2.1, too old for transformers).
+# CUDA 12.6, not 13: it also runs on hosts with an older NVIDIA driver.
+IMAGE = "pytorch/pytorch:2.14.1-cuda12.6-cudnn9-runtime"
+MIN_DLPERF = 4.0  # Vast.ai's speed score of a Tesla T4; a job that names no GPU gets no slower machine
+GPU_FLOORS = {  # (VRAM in GB, DLPerf) for common GPUs, used when Vast.ai lists none of them now
+    "t4": (15.0, 4.0), "p100": (16.0, 5.5), "l4": (22.5, 25.0), "a10": (22.5, 29.0),
+}
+SSHKEY_FIX = ("Make an SSH key with `ssh-keygen -t ed25519`. gpu-rich attaches the public key to each instance. "
+              "For another key file, set GPU_RICH_VAST_SSH_PUBKEY to its .pub path")
+PUBKEY_NAMES = ("id_ed25519.pub", "id_ecdsa.pub", "id_rsa.pub")  # the keys plain `ssh` offers by default
 SSH_FIX = "Install the OpenSSH client (ssh and scp)"
 
 _AUTH_RE = re.compile(r"\b401\b|\b403\b|log ?in|sign up|unauthori[sz]ed|invalid user key|api[ _-]?key|session expired",
                       re.I)
 _MONEY_RE = re.compile(r"credit|balance|insufficient|payment|billing", re.I)
+_START_FAIL_RE = re.compile(r"error response from daemon|^\s*error\b|failed to (pull|create|start|register)|"
+                            r"manifest unknown|pull access denied|no such image|oci runtime", re.I | re.M)
 _GONE_RE = re.compile(r"\b404\b|not found|no longer exists|no such instance", re.I)
 
 # Runs as the container's onstart script, with the container's own environment.
@@ -171,20 +186,26 @@ class VastBackend:
     ready_timeout = 900.0  # seconds for the instance to reach actual_status "running"
     ssh_timeout = 300.0  # seconds for SSH to work after that
     poll_s = 10.0
+    machine_tries = 3  # machines to try for one run when a machine does not start
     idle_minutes = 20.0
     hard_extra_minutes = 20.0
     watchdog_poll_s = 30
-    search_limit = 100
+    search_limit = 400
     state_dir = "/root/.gpr-vast"  # files the onstart script writes inside the container
     remote_workdir = "~/.gpu-rich"
 
     @property
     def image(self) -> str:
-        return os.environ.get("GPU_RICH_VAST_IMAGE") or "pytorch/pytorch"
+        return os.environ.get("GPU_RICH_VAST_IMAGE") or IMAGE
 
     @property
     def disk_gb(self) -> float:
         return _env_float("GPU_RICH_VAST_DISK_GB", 30.0)
+
+    @property
+    def exact_gpu(self) -> bool:
+        """True: rent only the GPU model the job names, also when a better machine costs less."""
+        return os.environ.get("GPU_RICH_VAST_EXACT_GPU", "").strip().lower() in ("1", "true", "yes")
 
     @property
     def max_usd_per_hour(self) -> float:
@@ -252,6 +273,30 @@ class VastBackend:
                 return int(row["id"])
         return None
 
+    @staticmethod
+    def _local_pubkey() -> str | None:
+        """This machine's SSH public key (one line), or None. A public key is not a secret."""
+        named = os.environ.get("GPU_RICH_VAST_SSH_PUBKEY")
+        paths = [Path(named).expanduser()] if named else [Path.home() / ".ssh" / n for n in PUBKEY_NAMES]
+        for path in paths:
+            try:
+                lines = path.read_text().strip().splitlines()
+            except OSError:
+                continue
+            if lines and lines[0].startswith(("ssh-", "ecdsa-", "sk-")):
+                return lines[0].strip()
+        return None
+
+    def _attach_key(self, iid: int | str) -> None:
+        """`vastai attach ssh ID KEY`: put this machine's public key on one instance.
+
+        Team accounts cannot hold account SSH keys ("Team SSH keys are not supported"), so the key
+        of every run goes on its own instance. Best effort: when it fails, the SSH wait reports it.
+        """
+        key = self._local_pubkey()
+        if key:
+            self._call(["attach", "ssh", str(iid), key], timeout=120)
+
     def _known_hosts(self, iid: int | str) -> Path:
         from .. import store
 
@@ -259,7 +304,7 @@ class VastBackend:
 
     def _destroy(self, iid: int | str) -> None:
         """`vastai destroy instance`; an instance that is already gone counts as success."""
-        data, _text = self._call(["destroy", "instance", str(iid)], timeout=180)
+        data, _text = self._call(["destroy", "instance", str(iid), "-y"], timeout=180)  # no -y: it asks, then aborts
         gone = isinstance(data, dict) and data.get("success") is True
         if not gone:
             try:
@@ -320,15 +365,15 @@ class VastBackend:
             keys = self._json(["show", "ssh-keys"], timeout=60)
             if isinstance(keys, dict):
                 keys = keys.get("ssh_keys") or keys.get("keys") or []
-            if not keys:
+            if not keys and self._local_pubkey() is None:
                 return AuthState(ok=False, account=user.get("email"), fix=SSHKEY_FIX,
-                                 detail="Your Vast.ai account has no SSH key, so gpu-rich cannot reach an instance.")
+                                 detail="This machine has no SSH key, so gpu-rich cannot reach an instance.")
         except BackendError as exc:
             return AuthState(ok=False, detail=str(exc), fix=exc.fix or KEY_FIX)
         credit = user.get("credit")
         money = f"; credit {float(credit):.2f} USD" if isinstance(credit, (int, float)) else ""
         return AuthState(ok=True, account=user.get("email"),
-                         detail=f"Vast.ai CLI signed in{money}; not yet verified by a real run.")
+                         detail=f"Vast.ai CLI signed in{money}.")
 
     def quota(self) -> Quota | None:
         try:
@@ -374,16 +419,72 @@ class VastBackend:
         except (KeyError, TypeError, ValueError):
             return None
 
+    @staticmethod
+    def _perf(row: Mapping[str, Any]) -> float | None:
+        """Vast.ai's own deep learning speed score (DLPerf). None when the row has none."""
+        try:
+            value = float(row["dlperf"])
+        except (KeyError, TypeError, ValueError):
+            return None
+        return value if value > 0 else None
+
+    def _offer(self, row: Mapping[str, Any], stands_in_for: str | None = None) -> Offer:
+        return Offer(backend=self.name, gpu=str(row["gpu_name"]), gpu_count=1, vram_gb=self._vram_gb(row),
+                     usd_per_hour=round(float(row["dph_total"]), 4), free=False, accelerator_id=str(row["gpu_name"]),
+                     stands_in_for=stands_in_for,
+                     note=f"cheapest live Vast.ai offer with {self.disk_gb:g} GB disk; the price can change; "
+                          "internet traffic is extra; billed to your Vast.ai credit")
+
     def offers(self) -> list[Offer]:
         """The cheapest live offer for each GPU model. Raises when the search fails (not signed in)."""
         best: dict[str, dict[str, Any]] = {}
         for row in self._search():
             best.setdefault(str(row["gpu_name"]), row)
-        return [Offer(backend=self.name, gpu=g, gpu_count=1, vram_gb=self._vram_gb(r),
-                      usd_per_hour=round(float(r["dph_total"]), 4), free=False, accelerator_id=g,
-                      note=f"cheapest live Vast.ai offer with {self.disk_gb:g} GB disk; the price can change; "
-                           "internet traffic is extra; billed to your Vast.ai credit")
-                for g, r in list(best.items())[:12]]
+        return [self._offer(r) for r in best.values()]
+
+    def _floor(self, want: str, rows: list[dict[str, Any]]) -> tuple[float, float] | None:
+        """(VRAM in GB, DLPerf) a machine needs to stand in for the GPU named `want`. None: nothing can."""
+        same = [r for r in rows if want in str(r["gpu_name"]).lower()]
+        vrams = [v for v in (self._vram_gb(r) for r in same) if v is not None]
+        perfs = [p for p in (self._perf(r) for r in same) if p is not None]
+        if vrams and perfs:
+            return min(vrams), statistics.median(perfs)
+        return GPU_FLOORS.get(want)
+
+    def _best_deal(self, spec: JobSpec, skip: set[str] | frozenset[str] = frozenset()) -> dict[str, Any] | None:
+        """The cheapest live offer that does the job.
+
+        A GPU name is a floor here. The T4 is rare and dear on Vast.ai, so a job that names it gets the cheapest
+        machine with at least the same memory and the same speed. A job that names no GPU gets the cheapest machine
+        that is not slower than a T4. Equal prices: the faster machine wins.
+        """
+        want = (spec.gpu or "").lower()
+        rows = [r for r in self._search(spec)
+                if not (spec.min_vram_gb and (self._vram_gb(r) or spec.min_vram_gb) < spec.min_vram_gb)]
+        if not want:
+            good = [r for r in rows if (self._perf(r) or MIN_DLPERF) >= MIN_DLPERF]
+        else:
+            good = [r for r in rows if want in str(r["gpu_name"]).lower()]
+            floor = None if self.exact_gpu else self._floor(want, rows)
+            if floor is not None:
+                vram, perf = floor
+                good += [r for r in rows if r not in good and (self._vram_gb(r) or 0) >= vram - 0.5
+                         and (self._perf(r) or 0) >= perf]
+        good = [r for r in good if self._machine(r) not in skip]  # machines that failed to start in this run
+        if not good:
+            return None
+        return min(good, key=lambda r: (float(r["dph_total"]), -(self._perf(r) or 0)))
+
+    def offers_for(self, spec: JobSpec) -> list[Offer]:
+        """The best deal for this job, for the router. No deal: every model, so the reason names what is missing."""
+        want = (spec.gpu or "").lower()
+        if want in ("none", "cpu"):
+            return self.offers()
+        row = self._best_deal(spec)
+        if row is None:
+            return self.offers()
+        swap = bool(want) and want not in str(row["gpu_name"]).lower()
+        return [self._offer(row, stands_in_for=spec.gpu if swap else None)]
 
     # --------------------------------------------------------------- submit
     def onstart_sh(self, spec: JobSpec) -> str:
@@ -402,16 +503,12 @@ class VastBackend:
                 + detach_sh(words, '"$d/watchdog.log"')
                 + 'echo "$!" > "$d/watchdog.pid"\n')
 
-    def _pick_offer(self, spec: JobSpec) -> dict[str, Any]:
+    def _pick_offer(self, spec: JobSpec, skip: set[str] | frozenset[str] = frozenset()) -> dict[str, Any]:
         want = (spec.gpu or "").lower()
         if want in ("none", "cpu"):
             raise BackendError("The vast backend rents GPU machines only.", kind="usage")
-        for row in self._search(spec):
-            vram = self._vram_gb(row)
-            if want and want not in str(row["gpu_name"]).lower():
-                continue
-            if spec.min_vram_gb and vram is not None and vram < spec.min_vram_gb:
-                continue
+        row = self._best_deal(spec, skip)
+        if row is not None:
             return row
         raise BackendError(
             f"Vast.ai has no {spec.gpu or 'GPU'} offer at or below {self.max_usd_per_hour:.2f} USD per hour now.",
@@ -442,9 +539,11 @@ class VastBackend:
                 last = f"status {actual or '?'}" + (f", {note[:120]}" if note else "")
                 if actual == "running":
                     return
-                if "error" in note.lower() or actual in ("exited", "offline") \
-                        or str(inst.get("intended_status") or "").lower() == "stopped":
-                    raise BackendError(f"Vast.ai could not start instance {iid} ({last}).", kind="platform")
+                intended = str(inst.get("intended_status") or "").lower()
+                # status_msg also carries the image pull log, so the word "error" alone proves nothing
+                if _START_FAIL_RE.search(note) or actual in ("exited", "offline") or intended == "stopped":
+                    raise BackendError(f"Vast.ai could not start instance {iid} ({last}, intended status "
+                                       f"{intended or '?'}).", kind="platform")
             if time.monotonic() >= deadline:
                 raise BackendError(f"Vast.ai instance {iid} was not running after {self.ready_timeout:.0f} s ({last}).",
                                    kind="platform")
@@ -472,12 +571,37 @@ class VastBackend:
             time.sleep(self.poll_s)
 
     def submit(self, bundle: Bundle, spec: JobSpec, run_id: str, secrets: Mapping[str, str] | None = None) -> RemoteRef:
+        """Rent the best deal and start the job. A machine that does not start is destroyed, then the next
+        best machine is tried: hosts on a marketplace fail now and then."""
+        skip: set[str] = set()
+        failed: list[str] = []
+        while True:
+            try:
+                offer = self._pick_offer(spec, skip)  # nothing is rented when this raises
+            except BackendError as exc:
+                if not failed:
+                    raise
+                raise BackendError(f"{failed[-1]} {exc}", kind="platform") from exc
+            try:
+                return self._submit_on(offer, bundle, spec, run_id, secrets)
+            except BackendError as exc:
+                failed.append(str(exc))
+                skip.add(self._machine(offer))
+                if exc.kind != "platform" or exc.fix or "may still exist" in str(exc) or len(failed) >= self.machine_tries:
+                    raise
+
+    @staticmethod
+    def _machine(row: Mapping[str, Any]) -> str:
+        return str(row.get("machine_id") or row.get("id"))
+
+    def _submit_on(self, offer: Mapping[str, Any], bundle: Bundle, spec: JobSpec, run_id: str,
+                   secrets: Mapping[str, str] | None) -> RemoteRef:
         label = instance_label(run_id)
-        offer = self._pick_offer(spec)  # nothing is rented yet when this raises
         iid: int | None = None
         try:
             iid = self._create(offer, label, spec)
             self._wait_running(iid)
+            self._attach_key(iid)
             ssh, via = self._wait_ssh(iid)
             inner = ssh._submit(bundle, spec, run_id, secrets, extra_sh=self.watchdog_sh(spec), extra={
                 "instance": iid, "label": label, "via": via, "gpu": str(offer["gpu_name"]),

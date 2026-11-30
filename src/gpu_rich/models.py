@@ -72,6 +72,7 @@ class Offer(BaseModel):
     usd_per_hour: float = 0.0
     free: bool = True
     accelerator_id: str | None = None  # the platform's own name for this shape
+    stands_in_for: str | None = None  # the GPU the job named, when this machine is an equal or better one
     note: str | None = None
 
 

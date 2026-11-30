@@ -176,8 +176,16 @@ def stream(cmd, cwd, env, hidden, max_seconds=0):
     return proc.returncode, timed_out
 
 
+def in_container():
+    return os.path.exists("/.dockerenv") or os.path.exists("/run/.containerenv")
+
+
 def install(python, packages, cwd, env, hidden, quiet=False):
     """Install into the environment of `python`. Returns the installer's return code."""
+    if in_container():
+        # A Debian or Ubuntu image marks its Python "externally managed" and refuses every install.
+        # The container exists for this one job, so the job's packages may go into it.
+        env = dict(env, PIP_BREAK_SYSTEM_PACKAGES="1", UV_BREAK_SYSTEM_PACKAGES="true")
     if shutil.which("uv"):
         cmd = ["uv", "pip", "install", "--system", "--python", python] + (["-q"] if quiet else []) + packages
     else:

@@ -11,7 +11,7 @@ Run `gpu-rich --json backends` to see the machines (`offers[]`) each ready backe
 | `modal` | paid, monthly credits | yes (phase 0 spike) |
 | `hf` | paid | no, built from documentation |
 | `brev` | paid | no, built from documentation |
-| `vast` | paid, live marketplace price | no, built from documentation, not yet run |
+| `vast` | paid, live marketplace price | yes, one real run |
 | `ssh:<host>` | the user's own machine | depends on the host |
 | `local` | this machine | yes |
 
@@ -69,12 +69,13 @@ NVIDIA Brev GPU machines. Paid with prepaid credits. L4 about 0.17 USD per hour,
 
 ## vast
 
-Vast.ai: a marketplace of rented GPU machines. Paid from the account's prepaid credit. Built from the documentation, not yet run on a real account. Use it only when the user asks for it and allows paid compute. Report every surprise to the user.
+Vast.ai: a marketplace of rented GPU machines. Paid from the account's prepaid credit. One real run passed; `cancel` of a live job and the self-stop of a forgotten instance are not yet proven on the real platform. Use it only when the user asks for it and allows paid compute. Report every surprise to the user.
 
-- Setup: `pip install vastai`, then `vastai set api-key YOUR_KEY` (the user makes the key at https://cloud.vast.ai/manage-keys/), then `vastai create ssh-key "$(cat ~/.ssh/id_ed25519.pub)"`. `doctor` gives the exact `fix` for each missing step. Never ask the user to paste the key into the chat.
-- Price: `offers[]` holds the cheapest live offer for each GPU model, for example an RTX 3060 for less than 0.10 USD per hour. The price can change between `plan` and `run`. Internet traffic and disk are extra.
+- Setup: `uv tool install vastai`, then `vastai set api-key YOUR_KEY` (the user makes the key at https://cloud.vast.ai/manage-keys/). The machine needs an SSH key (`ssh-keygen -t ed25519`). gpu-rich attaches the public key to each instance, so a team account works too. `doctor` gives the exact `fix` for each missing step. Never ask the user to paste the key into the chat.
+- Best deal: a GPU name is a floor on Vast.ai. The backend rents the cheapest live machine that has at least the memory and the speed of the named GPU. Example: a job that names a T4 can get an RTX A4000, which is faster and costs less there. `plan` then says `RTX A4000 in place of T4`. A job that names no GPU gets the cheapest machine that is not slower than a T4. `GPU_RICH_VAST_EXACT_GPU=1` rents only the named model.
+- Price: the price can change between `plan` and `run`. Internet traffic and disk are extra.
 - Price cap: the backend refuses every offer above 1.00 USD per hour. `GPU_RICH_VAST_MAX_USD_PER_HOUR` changes the cap.
-- Machine: one instance for each run, with the label `gpr-<run_id>`. `GPU_RICH_VAST_IMAGE` sets the Docker image (default `pytorch/pytorch`). `GPU_RICH_VAST_DISK_GB` sets the disk (default 30).
+- Machine: one instance for each run, with the label `gpr-<run_id>`. `GPU_RICH_VAST_IMAGE` sets the Docker image (default `pytorch/pytorch:2.14.1-cuda12.6-cudnn9-runtime`). `GPU_RICH_VAST_DISK_GB` sets the disk (default 30).
 - `pull` of a finished run and `cancel` destroy the instance. This stops all billing.
 - A forgotten instance stops itself 20 minutes after the job ends, and at the latest 20 minutes after `max_hours`. A stopped instance keeps the results, but its disk still bills. Then `status` says so. To get the results, run `vastai start instance ID`, then `pull`. To end all billing, run `cancel`.
 

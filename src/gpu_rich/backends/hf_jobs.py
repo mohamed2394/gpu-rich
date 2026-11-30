@@ -41,7 +41,7 @@ from ..models import (
 )
 from .base import MARK_DONE, BackendError, parse_exit_code, state_from_exit_code
 
-IMAGE = "pytorch/pytorch:2.6.0-cuda12.4-cudnn9-runtime"
+IMAGE = "pytorch/pytorch:2.14.1-cuda12.6-cudnn9-runtime"
 BUCKET_NAME = "gpu-rich-runs"
 MOUNT_PATH = "/gpr-store"
 SETUP_MARGIN_S = 15 * 60  # image pull, dependency install and output upload, on top of the job's own limit

@@ -42,7 +42,7 @@ def _fits(offer: Offer, spec: JobSpec, forced: bool = False) -> str | None:
         if has_gpu and not offer.free:
             return "job asks for CPU only"
     elif want:
-        if want not in offer.gpu.lower():
+        if want not in offer.gpu.lower() and want != (offer.stands_in_for or "").lower():
             return f"no {spec.gpu} GPU"
     elif not has_gpu and not forced:
         return "no GPU"
@@ -62,7 +62,8 @@ def _evaluate(name: str, spec: JobSpec, allow_paid: bool, budget_usd: float | No
         if not auth.ok:
             return Candidate(backend=name, ok=False, reason=f"not ready: {auth.detail or 'sign-in needed'}"
                              + (f" Fix: {auth.fix}" if auth.fix else ""))
-        offers = be.offers()
+        offers_for = getattr(be, "offers_for", None)  # a marketplace picks its best deal for this job
+        offers = offers_for(spec) if callable(offers_for) else be.offers()
         fitting = [(o, _fits(o, spec, forced)) for o in offers]
         good = [o for o, why in fitting if why is None]
         if not good:
@@ -86,8 +87,9 @@ def _evaluate(name: str, spec: JobSpec, allow_paid: bool, budget_usd: float | No
         left = f", {quota.remaining:.1f} {quota.unit} left" if quota and quota.remaining is not None else ""
         price = "free" if offer.free else f"about ${cost:.2f}"
         count = f" x{offer.gpu_count}" if offer.gpu_count > 1 else ""
+        swap = f" in place of {offer.stands_in_for}" if offer.stands_in_for else ""
         return Candidate(backend=name, ok=True, offer=offer, quota=quota, est_cost_usd=cost,
-                         reason=f"{offer.gpu}{count}, {price}{left}")
+                         reason=f"{offer.gpu}{count}{swap}, {price}{left}")
     except BackendError as e:
         return Candidate(backend=name, ok=False, reason=str(e) + (f" Fix: {e.fix}" if e.fix else ""))
     except Exception as e:  # one broken adapter must not break planning
