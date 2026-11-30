@@ -17,6 +17,7 @@ Alpha. Not published on PyPI yet. Commands and JSON fields can still change.
 | `modal` | paid, 30 USD of monthly credits on the Starter plan | verified in spikes |
 | `hf` (Hugging Face Jobs) | paid | built from documentation, not yet run |
 | `brev` (NVIDIA Brev) | paid | built from documentation, not yet run |
+| `vast` (Vast.ai) | paid, live marketplace price | built from documentation, not yet run |
 | `ssh:<host>` | your own machine | works with any host you can `ssh` to |
 | `local` | this machine | for smoke tests |
 
